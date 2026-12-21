@@ -3,7 +3,7 @@ id: "S0001"
 title: Install the conventions as rule files
 description: "How one command will put the conventions into a project's .claude/rules/ as Claude Code rule files, some loaded always and some by path, generated from conventions/ into a committed seed/ folder and kept up to date by re-running it."
 createdAt: 2026-12-21T21:58:59Z
-updatedAt: 2026-12-21T22:21:31Z
+updatedAt: 2026-12-21T22:29:33Z
 ---
 
 # Install the conventions as rule files
@@ -28,6 +28,7 @@ These points are already settled and are not reopened here:
 - A project leaves subjects out with `--without`, and a subject that a later version adds arrives by default and is announced ([D0034](../decisions/2026-12-21.md#d0034-a-project-leaves-subjects-out)).
 - A change that alters only where a convention loads, or only repairs a stale seed, is a `fix:` with `release:patch`, and renaming or removing a subject is a `feat:` with `release:major` ([D0035](../decisions/2026-12-21.md#d0035-release-label-of-a-scope-change)).
 - The installer is a trimmed copy of the War Table's, a project keeps its deviations in a rule file of its own, removal is by hand, and this repository does not install the conventions on itself ([D0036](../decisions/2026-12-21.md#d0036-installer-details)).
+- The installer and its folders are named after this repository, `bin/code-conventions`, `.claude/rules/code-conventions/` and `.claude/code-conventions/`, and the names are fixed once the first project installs ([D0037](../decisions/2026-12-21.md#d0037-names-of-the-installer-and-its-folders)).
 
 ## Current state
 
@@ -236,7 +237,7 @@ Change 1 must come first, because the scope list of change 2 names the new topic
 
 ## Questions
 
-Only Q0003 and Q0005 are open, and each is logged as its own file. The other questions this study raised are settled, and each names its decision.
+Only Q0005 is open, and it is logged as its own file. The other questions this study raised are settled, and each names its decision.
 
 ### Source of truth for the rule files
 
@@ -252,14 +253,7 @@ Settled by [D0033](../decisions/2026-12-21.md#d0033-scope-of-each-convention).
 
 ### Names and places
 
-Logged as [Q0003](../questions/Q0003-names-of-the-installer-and-its-folders.md).
-
-- **Area:** Installer.
-- **Question:** What are the installer's command name and the installed folders called?
-- **Why it is needed:** Changes 2 and 3 create them, and renaming them later means every installed project must be migrated.
-- **Options:** `bin/code-conventions`, `.claude/rules/code-conventions/` and `.claude/code-conventions/`, after this repository's name, cannot be confused with a project's own rules. A shorter name, such as `conventions`, is easier to type but more likely to collide with a folder a project already has.
-- **Suggested:** `bin/code-conventions`, `.claude/rules/code-conventions/` and `.claude/code-conventions/`.
-- **Suggested rank and priority:** R4, P2.
+Settled by [D0037](../decisions/2026-12-21.md#d0037-names-of-the-installer-and-its-folders).
 
 ### Leaving a subject out
 
