@@ -3,7 +3,7 @@ id: "S0001"
 title: Install the conventions as rule files
 description: "How one command could put the conventions into a project's .claude/rules/ as Claude Code rule files, some loaded always and some by path, generated from conventions/ into a seed/ folder and kept up to date by re-running it."
 createdAt: 2026-12-21T21:58:59Z
-updatedAt: 2026-12-21T22:03:57Z
+updatedAt: 2026-12-21T22:16:56Z
 ---
 
 # Install the conventions as rule files
@@ -38,7 +38,7 @@ They do not. [Architecture](../design/0001-architecture.md#use-in-other-projects
 
 ### The repository's tooling and checks
 
-The repository has no program. Its tooling is the Markdown linter, installed with npm, and `scripts/wait-for-pr.sh`. Its only checks are the required `Markdown lint` and `release-label` jobs, described in [Pull request checks](../design/0003-pull-request-checks.md). `CLAUDE.md` says that these are "the project's only checks of its own". The linter covers every Markdown file that Git does not ignore, except the War Table's installed files, which `.markdownlint-cli2.jsonc` leaves out by path. Every labeled merge publishes a release `vX.Y.Z`, as [Releases](../design/0004-releases.md) describes, so the tip of `master` always carries a tag. The repository has no `.gitattributes`.
+The repository has no program. Its tooling is the Markdown linter, installed with npm, and `scripts/wait-for-pr.sh`. Its only checks are the required `Markdown lint` and `release-label` jobs, described in [Pull request checks](../design/0003-pull-request-checks.md). `CLAUDE.md` says that these are "the project's only checks of its own". The linter covers every Markdown file that Git does not ignore, except the War Table's installed files, which `.markdownlint-cli2.jsonc` leaves out by path. Every labeled merge publishes a release `vX.Y.Z`, as [Releases](../design/0004-releases.md) describes, so the tip of `master` normally carries a tag. The repository has no `.gitattributes`.
 
 ### The War Table's installer, the model
 
@@ -98,7 +98,7 @@ flowchart LR
 | **A `seed/` folder that is copied over** | Yes | Yes | No | No |
 | **A convention can be split into two rule files** | Yes | Yes | No | Yes |
 
-Option B is suggested. It keeps the Commander's `seed/` folder of files that are copied as they are, it makes an edit to a convention cost one command, and its check stops a stale seed from merging or from being installed. Its cost is a second copy of every convention in the repository, which doubles the diff that reviewers and CodeRabbit read when a convention changes.
+Option B is suggested. It keeps the Commander's `seed/` folder of files that are copied as they are, it makes an edit to a convention cost one command, and its check stops a stale seed from being installed, because the installer runs it. The check stops a stale seed from merging only once a CI job runs it, which is the Commander's to decide, and until then a local run before the merge stands in for it. Its cost is a second copy of every convention in the repository, which doubles the diff that reviewers and CodeRabbit read when a convention changes.
 
 Option A was set aside because nothing but a reviewer's eye keeps two hand-written copies of 48,000 characters equal. Option C was set aside because it puts Claude Code's `paths` front matter into the product, where GitHub shows it as a table at the top of every convention to people who do not use Claude Code, and because it would change the form of a convention that the guide to the conventions defines. It is otherwise the simplest, and it stays the fallback if a committed second copy proves a burden. Option D was set aside because the pull request would no longer show what a project receives, and because it moves the generator into the installer, which then transforms text in other projects instead of copying it.
 
@@ -123,7 +123,7 @@ The suggested grain is one rule file per convention file. Only `general/testing.
 | `general/types.md` | Always | | It applies to code in any language, with the same problem as data objects. |
 | `databases/queries.md` | Always | | A raw query can be written in any file, including the controllers the rule is meant to keep it out of, so a path glob misses the case the rule exists for. A project without a database [leaves the subject out](#installer-behavior). |
 | `web-apps/components.md` | By path | `**/*.{jsx,tsx,vue,svelte,astro}`, `**/*.component.{ts,js,html}`, `**/components/**` | It governs the parts of a web app, which live in the component files of React, Angular, Vue and similar frameworks. |
-| `web-apps/testing.md` | By path | `**/*.{test,spec}.{js,jsx,ts,tsx,mjs,cjs}`, `**/__tests__/**` | It governs tests that render the DOM, which in these frameworks are JavaScript or TypeScript test files. |
+| `web-apps/testing.md` | By path | `**/*.{test,spec}.{js,jsx,ts,tsx,mjs,cjs}`, `**/__tests__/**`, `**/*.{jsx,tsx,vue,svelte,astro}`, `**/*.component.{ts,js,html}` | It governs tests that render the DOM, which in these frameworks are JavaScript or TypeScript test files. The component globs load it before a new test file is written, and catch a test file with another name that holds markup. |
 | `web-apps/theming.md` | By path | `**/*.{css,scss,sass,less,styl,pcss}`, `**/*.{jsx,tsx,vue,svelte,astro}`, `**/*.component.{ts,html}`, `**/*theme*.*`, `**/theme*/**`, `**/tailwind.config.*` | Colors are set in style sheets, in component files and in theme files. |
 
 Every glob starts with `**/`, so it matches in a monorepo's packages as well as at the root. The rules that load always add about 40,000 characters, about 10,000 tokens, to every session in a project that installs every subject. That is the main cost of this suggestion, and the [questions](#scope-of-each-convention) offer scoping the source-file conventions instead.
@@ -175,7 +175,7 @@ owned c217e2aa6ebc3a89f916abbb368b25738233478a .claude/rules/code-conventions/ge
 
 The record's validation allows owned paths only under `.claude/rules/code-conventions/` and the guide, so a tampered record cannot make the installer overwrite or delete anything else.
 
-The installed version is the clone's `git describe --tags --always`. Every labeled merge here publishes a release, so the tip of `master` always carries a tag, and a clone on `master` records a clean version such as `v0.18.0`. A merge that changes no rule, such as a CI change, still moves the version, so a re-run then changes only the record's `version` and `commit` lines. That matches the War Table, keeps the record honest about which release was installed, and costs one line in a diff. A project that wants a fixed version checks out a release tag in the clone.
+The installed version is the clone's `git describe --tags --always`. Every labeled merge here publishes a release, so the tip of `master` normally carries a tag, and a clone on `master` then records a clean version such as `v0.18.0`. A merge that creates no release, such as a bot's pull request without a label or a release run that failed, leaves the tip without a tag, and a clone on it records the last release with a commit count and hash. A merge that changes no rule, such as a CI change, still moves the version, so a re-run then changes only the record's `version` and `commit` lines. That matches the War Table, keeps the record honest about which release was installed, and costs one line in a diff. A project that wants a fixed version checks out a release tag in the clone.
 
 The installer is run from a clone, as `bin/code-conventions [--dry-run] [--without <subject>]... [--with <subject>]... [<project>]`, with the project defaulting to the current folder. Running it on another project is work outside this repository, so this repository's agents run it on another project only when the Commander asks.
 

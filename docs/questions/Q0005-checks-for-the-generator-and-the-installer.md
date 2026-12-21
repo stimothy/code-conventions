@@ -25,7 +25,7 @@ Which checks the project has and which are required is the Commander's alone to 
 ## Options
 
 - **A. No job.** The check and the test are run locally and in review. The installer's own refusal of a stale seed is then the only guard.
-- **B. A job that is not required, and a `shellcheck` job, as in the War Table.** A failure is reported on the pull request without blocking the merge.
+- **B. A job that is not required, and a `shellcheck` job, as in the War Table.** A failure is reported on the pull request, and GitHub does not block the merge on it. By the project's procedure, a failure around code that the change touched still stops the merge, required or not.
 - **C. A required job.** A stale seed or a broken installer cannot merge, at the price of one more check to wait for on every pull request.
 
 The Quartermaster suggests option B, as the study does, because it is the arrangement the Commander already uses in the War Table.
