@@ -1,6 +1,6 @@
 # Testing
 
-How tests are used to write code, how a test is laid out and kept clear with helpers, and which tests to write.
+How tests are used to write code, how a test is laid out and kept clear with helpers, and which tests to write. It also covers how much of the code the tests should run, and what to do when a test or another check fails.
 
 ## Work by TDD principles
 
@@ -200,3 +200,44 @@ This fits with [TDD](#work-by-tdd-principles): the test that leads the next piec
 Value the quality of a test: test and assert what should be tested. Focus also on the memory and CPU time that adding the test brings.
 
 A test that does not assert what matters passes even when the code is wrong. The memory and CPU time of a test are spent again every time the tests run, so they add up.
+
+## Focus on 80% code coverage
+
+Focus on 80% code coverage as the mark to meet, for the project as a whole. Code coverage is the share of the code that runs when the tests run.
+
+Code that no test runs can break without a test noticing, and a mark shows when too much of the project is left untested. Coverage shows only that code ran, not that a test checked what it did. A test written only to raise the number therefore does not [merit its existence](#make-every-test-merit-its-existence).
+
+## Never weaken a check to get past a failure
+
+Never weaken, skip or change a test or another check to get past a failure. Change the code so that it passes. Only when the failure really lies in how the test or check itself is written, fix the test or check instead.
+
+Never decide alone to weaken or skip a check. If you think it is needed, present it to the Commander, the human who leads the project, who gives or refuses permission. Fixing a test or check that is written wrong needs no permission, as long as the fix does not weaken or skip it.
+
+Weakening a check includes loosening what a test asserts, turning off a lint rule, and lowering the [coverage mark](#focus-on-80-code-coverage) or leaving code out of the count to meet it.
+
+The checks are there to keep the quality in the code. A check that is weakened to let a failure through leaves the problem in place and no longer catches the next one.
+
+Changing a test because the code should now do something else is not getting past a failure. The changed test then leads the code, as in [TDD](#work-by-tdd-principles).
+
+In the examples, a test fails because `reduce` throws an error for an empty list when it has no starting value. The good version gives it one in the code. The bad version skips the test.
+
+Good, in TypeScript:
+
+```typescript
+/** Adds up the amounts that a customer still owes. */
+export function totalOwedInCents(amountsInCents: number[]): number {
+  return amountsInCents.reduce((total: number, amount: number): number => total + amount, 0);
+}
+```
+
+Bad:
+
+```typescript
+test.skip("a customer without unpaid invoices owes nothing", (): void => {
+  const amountsInCents: number[] = [];
+
+  const totalOwed: number = totalOwedInCents(amountsInCents);
+
+  expect(totalOwed).toBe(0);
+});
+```
