@@ -22,13 +22,15 @@ The project adds its own commands and rules below this line.
 - Follow [conventions/README.md](conventions/README.md) for where a convention goes and how it is written.
 - Keep the Commander's meaning. Never invent, widen or fill in a rule the Commander did not state.
 - When the Commander gives no reason for a rule, write the plain one, and tell the Commander that the reason is yours and theirs to change.
-- If it is unclear what a rule means, or whether it is general or specific to a subject, ask the Commander through the Quartermaster. Do not guess.
+- If it is unclear what a rule means, whether it is general or specific, or which subject it belongs to, ask the Commander through the Quartermaster. Do not guess.
 - Before writing, search `conventions/` for a convention that overlaps or conflicts with the new one. Extend one that overlaps instead of repeating it, and ask about a conflict.
 - Update the [index](conventions/README.md#index) in the same change.
 - Choose the release label by what the change does to a project that follows the conventions:
   - `release:major`: a change or removal of a convention that makes a compliant project non-compliant.
   - `release:minor`: a new convention.
   - `release:patch`: a clarification or a change of wording.
+- Give the pull request the type `feat:` for a new, changed or removed convention, and `docs:` for a clarification or a change of wording.
+- The Quartermaster records each convention the Commander adds, changes or removes as a decision, as `.claude/rules/documentation.md` says. Conventions that belong to one topic and were stated together may share an entry. Its Details link to the convention instead of repeating it. A clarification the Commander did not decide needs no entry.
 
 ## Rules for working in this repository
 

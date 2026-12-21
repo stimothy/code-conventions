@@ -13,7 +13,7 @@ This repository holds the code conventions that the Commander, its maintainer, u
 ## Parts
 
 - **The conventions** are the product. They live in `conventions/`, in one flat level of folders: `general/` for what holds everywhere, and one folder for each language, framework, tool or other subject. Each file covers one topic. [The guide to the conventions](../../conventions/README.md) defines where a convention goes and how it is written, and holds the index of topics.
-- **The records** in `docs/` are about this repository, not about the projects that use the conventions. They hold how it works, what was decided, and what is open. The [docs index](../README.md) lists them.
+- **The records** in `docs/` hold how this repository works, what was decided, including the Commander's words behind each convention, and what is open. The [docs index](../README.md) lists them.
 - **The instructions** in [CLAUDE.md](../../CLAUDE.md) tell AI agents how to work here. [CONTRIBUTING.md](../../CONTRIBUTING.md) does the same for people from outside.
 - **The checks** guard every pull request. [Markdown linting](0002-markdown-linting.md) covers the formatting, and [Pull request checks](0003-pull-request-checks.md) covers the whole path to the merge.
 - **The releases** turn merged changes into numbered versions. [Releases](0004-releases.md) describes them.
