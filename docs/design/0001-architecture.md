@@ -3,7 +3,7 @@ id: "0001"
 title: Architecture
 description: "What the project is, the parts it is made of and how a convention gets from the Commander's words into a release. Start here."
 createdAt: 2026-12-21T05:09:05Z
-updatedAt: 2026-12-21T22:41:14Z
+updatedAt: 2026-12-21T23:13:19Z
 ---
 
 # Architecture
@@ -41,4 +41,4 @@ The rules the agents follow on the way, including which release label a change t
 
 ## Use in other projects
 
-Other projects are to take in the conventions as Claude Code rule files, which an installer copies from `seed/` into a project's `.claude/` ([D0031](../decisions/2026-12-21.md#d0031-install-the-conventions-as-rule-files)). The rule files are generated and committed, but the installer does not exist yet. Until it does, a person can copy `seed/rules/code-conventions/` into a project's `.claude/rules/` by hand, as [Rule files](0005-rule-files.md) describes.
+Other projects are to take in the conventions as Claude Code rule files, which an installer copies from `seed/` into a project's `.claude/` ([D0031](../decisions/2026-12-21.md#d0031-install-the-conventions-as-rule-files)). The rule files are generated and committed, but the installer does not exist yet. Until it does, a person can copy `seed/rules/code-conventions/` into a project's `.claude/rules/` by hand, as the [README](../../README.md#using-the-conventions-in-a-project) describes.

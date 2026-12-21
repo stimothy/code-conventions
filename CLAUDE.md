@@ -28,7 +28,7 @@ The project adds its own commands and rules below this line.
 - If it is unclear what a rule means, whether it is general or specific, or which subject it belongs to, ask the Commander through the Quartermaster. Do not guess.
 - Before writing, search `conventions/` for a convention that overlaps or conflicts with the new one. Extend one that overlaps instead of repeating it, and ask about a conflict.
 - Update the [index](conventions/README.md#index) in the same change.
-- Add the convention's line to `seed-sources/scopes.txt`, choosing where it loads by the three tiers of [D0033](docs/decisions/2026-12-21.md#d0033-scope-of-each-convention), as [Rule files](docs/design/0005-rule-files.md#where-each-convention-loads) describes. Then run `scripts/build-seed.sh` and commit `seed/` in the same change.
+- Add the convention's line to `seed-sources/scopes.txt`, choosing where it loads by the three tiers of [D0033](docs/decisions/2026-12-21.md#d0033-scope-of-each-convention), as [Rule files](docs/design/0005-rule-files.md#where-each-convention-loads) describes. Link from a convention only to a convention in its own subject or in `general`, never to the guide, as [conventions/README.md](conventions/README.md#how-a-convention-is-written) says. Then run `scripts/build-seed.sh` and commit `seed/` in the same change.
 - Choose the release label by what the change does to a project that follows the conventions:
   - `release:major`: a change or removal of a convention that makes a compliant project non-compliant.
   - `release:minor`: a new convention.

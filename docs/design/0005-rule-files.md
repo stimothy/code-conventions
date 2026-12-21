@@ -3,7 +3,7 @@ id: "0005"
 title: Rule files
 description: "How the conventions become Claude Code rule files in a committed seed/: the scope list and where each convention loads, the generator and its check, and what keeps the seed current."
 createdAt: 2026-12-21T22:41:14Z
-updatedAt: 2026-12-21T22:41:14Z
+updatedAt: 2026-12-21T23:13:19Z
 ---
 
 # Rule files
@@ -94,13 +94,20 @@ Two facts about Claude Code are not confirmed: whether it matches globs with reg
 
 `scripts/build-seed.sh --check` writes nothing in the repository. It exits with status 1, naming each fault, when:
 
+- a source is a symbolic link, at any level: `conventions/`, a subject folder, a convention, `seed-sources/`, the scope list or the pointer rule, because a link could bring in text from outside the repository;
+- the pointer rule or the scope list is missing, `conventions/` holds no convention, a convention is not a plain file, or its name holds a character other than letters, digits, `.`, `_` and `-`;
+- a convention starts with front matter of its own, which would override the scope list;
+- a definition in the scope list has no glob, a name that is not in lower-case kebab-case, or the name of an earlier definition;
 - a convention has no line in the scope list or a second one, a line names no convention or gives no scope, or a line uses a name that is not defined;
 - a glob holds a character other than those listed in [The scope list](#the-scope-list);
 - a link in a convention would not resolve once installed;
 - a link goes from one subject into another subject other than `general`;
-- a file under `seed/rules/` is missing, differs from what the generator would write, or has no source.
+- a file under `seed/rules/` is missing, differs from what the generator would write, or has no source;
+- `seed/` or `seed/rules/` is a symbolic link, `seed/rules` is not a folder, or anything under `seed/rules/` is a symbolic link or has a name with a character other than letters, digits, `.`, `_` and `-`.
 
-The installed folder holds the conventions without their guide, so a relative link in a convention must lead to another convention. A link to `conventions/README.md`, to a file outside `conventions/` or to a file that does not exist fails the check, and so does an absolute path. Links to other sites, links to a heading of the same file, and text in code blocks and code spans are not checked. A link into another subject fails because a project that leaves that subject out would get a broken link. `general` cannot be left out, so a link into it is always safe. The check looks at the file a link leads to, not at the heading it names.
+The generator reads the names under `seed/rules/` one per line and removes the files that have no source by those names. A name holding a newline could then name another path, and a symbolic link could lead out of the repository, so in both modes the generator compares and removes nothing while either is there, and such a file is removed by hand.
+
+The installed folder holds the conventions without their guide, so a relative link in a convention must lead to another convention. A link to `conventions/README.md`, to a file outside `conventions/` or to a file that does not exist fails the check, and so does an absolute path. Links to other sites, links to a heading of the same file, and text in code blocks and code spans are not checked. The check reads the file line by line, and it reads only inline links, whose target ends at the first space, tab or closing parenthesis, and reference definitions written on one line. It does not read raw HTML such as `<a href>`, a link split over two lines, a target with spaces inside the parentheses, a reference definition inside a quote or a list item, or a link after an escaped backtick. A reviewer checks such links by eye. A link into another subject fails because a project that leaves that subject out would get a broken link. `general` cannot be left out, so a link into it is always safe. The check looks at the file a link leads to, not at the heading it names.
 
 ### Line endings
 
@@ -108,10 +115,10 @@ On a computer where Git converts line endings, such as Windows with `core.autocr
 
 ### The test
 
-`scripts/test-build-seed.sh` tests the generator. It copies the generator into throwaway folders with small conventions, a scope list and a pointer rule of its own, so that it never depends on the real conventions. It covers a first run and a second run that changes nothing, the exact front matter of a scoped rule, an unscoped rule that equals its convention, the pointer rule, each fault the check names, and a Git checkout with `core.autocrlf=true`. It runs under `sh`, and under `dash` with `BUILD_SEED_TEST_SHELL=dash dash scripts/test-build-seed.sh`.
+`scripts/test-build-seed.sh` tests the generator. It copies the generator into throwaway folders with small conventions, a scope list and a pointer rule of its own, so that it never depends on the real conventions. It covers a first run and a second run that changes nothing, the exact front matter of a scoped rule, an unscoped rule that equals its convention, the pointer rule, each fault and each refusal listed above, a failure of `awk` itself, and a Git checkout with `core.autocrlf=true`. It runs under `sh`, and under `dash` with `BUILD_SEED_TEST_SHELL=dash dash scripts/test-build-seed.sh`.
 
 ## Keeping the seed current
 
-No workflow runs the generator's check yet. Whether one should, and whether it is required, is the Commander's to decide in the open question Q0005. Until then, the guard before a merge is a written step in [CLAUDE.md](../../CLAUDE.md#git-and-pull-requests), like the Markdown linter's: `scripts/build-seed.sh --check` runs after the last rebase onto `master` and before a pull request that touches `conventions/`, the scope list, the generator or `seed/` is marked ready, also on a branch that predates the seed. It is the Forgemaster's step when building and the Quartermaster's when rebasing. It is not a required check.
+No workflow runs the generator's check yet. Whether one should, and whether it is required, is the Commander's to decide in the open question Q0005. Until then, the guard before a merge is a written step in [CLAUDE.md](../../CLAUDE.md#git-and-pull-requests), like the Markdown linter's: `scripts/build-seed.sh --check` runs after the last rebase onto `master` and before a pull request that touches `conventions/`, `seed-sources/`, `scripts/build-seed.sh` or `seed/` is marked ready, also on a branch that predates the seed. It is the Forgemaster's step when building and the Quartermaster's when rebasing. It is not a required check.
 
 A stale seed that slips past that step merges and is released. The planned installer will run the check in its clone and refuse to install from a stale seed, so that such a version never reaches a project, and the next version repairs it with a `fix:` and `release:patch`. Two branches that both change a convention can conflict in `seed/`. Such a conflict is resolved by running the generator, never by editing the seed by hand.
