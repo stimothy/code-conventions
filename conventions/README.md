@@ -55,6 +55,7 @@ Every topic has a row here, `general` first and then the other subjects in alpha
 
 | Subject | Kind | Topic | Description |
 | --- | --- | --- | --- |
+| `general` | General | [Architecture](general/architecture.md) | Focus on a plug-and-play architecture, with ports at the edges of your own code, so that what is plugged in can be replaced. |
 | `general` | General | [Design principles](general/design-principles.md) | Focus on DRY and SOLID when coding, with what each principle means. |
 | `general` | General | [Docblocks](general/docblocks.md) | Document everything public or exported with a docblock in the format of the language, and say what the signature cannot. |
 | `general` | General | [Naming](general/naming.md) | Let names and well-scoped functions carry the meaning instead of comments, and avoid abbreviations that are not well known. |
