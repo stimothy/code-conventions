@@ -94,7 +94,7 @@ Two facts about Claude Code are not confirmed: whether it matches globs with reg
 
 `scripts/build-seed.sh --check` writes nothing in the repository. It exits with status 1, naming each fault, when:
 
-- a convention has no line in the scope list, a line names no convention, a line has a second line for the same convention or no scope, or a name it uses is not defined;
+- a convention has no line in the scope list or a second one, a line names no convention or gives no scope, or a line uses a name that is not defined;
 - a glob holds a character other than those listed in [The scope list](#the-scope-list);
 - a link in a convention would not resolve once installed;
 - a link goes from one subject into another subject other than `general`;
