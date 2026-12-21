@@ -64,6 +64,7 @@ Every topic has a row here, `general` first and then the other subjects in alpha
 | `general` | General | [Naming](general/naming.md) | Let names and well-scoped functions carry the meaning instead of comments, and avoid abbreviations that are not well known. |
 | `general` | General | [Testing](general/testing.md) | Work by TDD principles, write tests in the arrange, act, assert (AAA) format, use test helpers, follow the testing pyramid, and weigh the merit, quality and cost of each test. |
 | `general` | General | [Types](general/types.md) | Avoid `mixed`, `auto` and `any` types where possible, and be explicit about the type of a variable unless the same line already shows it. |
+| `databases` | Tool | [Queries](databases/queries.md) | Focus on querying a database through an ORM, an entity framework or another structured data access layer, rather than writing raw queries. |
 | `web-apps` | Platform | [Components](web-apps/components.md) | Focus on reusable components instead of custom building every part of a web app. |
 | `web-apps` | Platform | [Testing](web-apps/testing.md) | Think about the time and memory of rendering the DOM in tests, and group it where possible without sacrificing quality: one render per test, with every check on that state in the same test. |
 | `web-apps` | Platform | [Theming](web-apps/theming.md) | Take colors from a shared theme, with a light and a dark version and a theme for each type of color blindness. |
