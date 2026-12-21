@@ -3,7 +3,7 @@ id: "0002"
 title: Markdown linting
 description: "How the repository's Markdown is linted, what is left out and why, how local and CI runs give the same result, and how the linter is kept up to date."
 createdAt: 2026-12-21T05:21:37Z
-updatedAt: 2026-12-21T05:25:24Z
+updatedAt: 2026-12-21T07:24:16Z
 ---
 
 # Markdown linting
@@ -27,7 +27,7 @@ The linter's default rules apply. A rule is changed only where the [documentatio
 
 `package.json` names an exact version of the linter, and `package-lock.json` fixes the version of everything it needs. Local and CI runs both install from the lock file with `npm ci` and run the `lint:md` script. The script passes no arguments, because the configuration file holds every setting. A file that passes locally therefore passes in CI as well.
 
-The [lint workflow](../../.github/workflows/lint.yml) runs on every pull request, in a job named `Markdown lint`. The job is a required check: it must pass on a branch that contains the latest `master` before the pull request can merge. It has no path filter, because a pull request whose required check was skipped could not be merged.
+The [lint workflow](../../.github/workflows/lint.yml) runs on every pull request, in a job named `Markdown lint`. The job is a required check: it must pass on a branch that contains the latest `master` before the pull request can merge. It has no path filter, because a workflow that a path filter leaves out never reports its check, and a pull request that lacks a required check cannot be merged.
 
 The workflow does not run on `master` itself. Every change reaches `master` through a pull request, and the check has already passed there on the same content, so a second run would tell nothing new.
 
