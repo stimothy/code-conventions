@@ -2,7 +2,7 @@ name: Release label
 
 on:
   pull_request:
-    types: [opened, reopened, synchronize, labeled, unlabeled]
+    types: [opened, reopened, synchronize, ready_for_review, labeled, unlabeled]
 
 permissions: {}
 
@@ -13,6 +13,8 @@ concurrency:
 jobs:
   release-label:
     name: release-label
+    # A draft can get its label without starting runs that cancel each other.
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

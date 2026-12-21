@@ -10,7 +10,9 @@
 #               is CodeRabbit's rate-limit notice and it has submitted no review, otherwise
 #               "reviewing". Default timeout: 1800 seconds.
 #   checks      Wait until no check is pending. Prints "pass", or "fail" and the names
-#               of the failing checks. Default timeout: 3600 seconds.
+#               of the failing checks. A skipped check counts as passed, except release-label
+#               on a PR that is not a draft: that skip is left over from the draft, and the
+#               check has yet to run, so it counts as pending. Default timeout: 3600 seconds.
 #   answered    Wait until every review thread that CodeRabbit opened is answered: the
 #               thread is resolved, or its last comment is by CodeRabbit, or its last
 #               comment has a reaction by CodeRabbit. Prints "answered" and the counts.
@@ -20,8 +22,8 @@
 #               Prints "approved". Use it after posting `@coderabbitai approve`.
 #               Default timeout: 3600 seconds.
 #   ready       Wait until the PR passes the merge gate: no unresolved review threads,
-#               review decision not CHANGES_REQUESTED, all checks passing and merge state
-#               CLEAN. Prints "ready". Default timeout: 3600 seconds.
+#               review decision not CHANGES_REQUESTED, all checks passing, as in the checks
+#               mode, and merge state CLEAN. Prints "ready". Default timeout: 3600 seconds.
 #
 # Polling starts at 5 seconds, doubles after each poll and stops growing at 60 seconds.
 # A short status line is printed to stderr on every poll; the result goes to stdout.
@@ -37,7 +39,7 @@
 # (50 for reactions) and exits 1.
 #
 # Exit codes:
-#   0  The awaited condition was met (checks: all pass or skipped).
+#   0  The awaited condition was met (checks: all pass, or are skipped as described above).
 #   1  A check failed or was cancelled (checks, ready); or the usage, the PR or the lookups
 #      were invalid; or a list was too long to read.
 #   2  The timeout elapsed first. Prints "timeout". If the most recent lookup had failed, it
@@ -177,9 +179,12 @@ require_complete() {
 
 # Fetch the check state into CHK: "<pending count> <fail count> <names of failing checks>".
 # `gh pr checks` exits 8 while checks are pending, so valid output counts as success.
+# The release label workflow skips drafts, so its skipped check is pending once the PR is ready.
 fetch_checks() {
+  draft=$(gh pr view "$PR" --repo "$NWO" --json isDraft --jq .isDraft 2>/dev/null) || return 1
   out=$(gh pr checks "$PR" --repo "$NWO" --json name,bucket --jq '
-    "\([.[] | select(.bucket == "pending")] | length) \([.[] | select(.bucket == "fail" or .bucket == "cancel")] | length) \([.[] | select(.bucket == "fail" or .bucket == "cancel") | .name] | join(","))"' 2>&1)
+    map(if .name == "release-label" and .bucket == "skipping" and ('"$draft"' | not) then .bucket = "pending" else . end)
+    | "\([.[] | select(.bucket == "pending")] | length) \([.[] | select(.bucket == "fail" or .bucket == "cancel")] | length) \([.[] | select(.bucket == "fail" or .bucket == "cancel") | .name] | join(","))"' 2>&1)
   first=${out%% *}
   case $first in
     '' | *[!0-9]*)
