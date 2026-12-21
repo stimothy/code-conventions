@@ -1,6 +1,6 @@
 # Testing
 
-How tests are used to write code and which tests to write. It also covers how much of the code the tests should run, and what to do when a test or another check fails. [Test structure](test-structure.md) covers how a test is laid out and kept clear with helpers.
+How tests are used to write code and which tests to write. It also covers how much of the code the tests should run, and what to do when a test or another check fails. [Test structure](test-structure.md) covers how a test is laid out and uses helpers.
 
 ## Work by TDD principles
 
@@ -24,7 +24,7 @@ Where the code has a [port](architecture.md#focus-on-plug-and-play-ports), a moc
 
 A unit test is quick to run, and its failure points to one piece of code, so the pyramid has the most of them. A mock cannot show that the code works with the real database, so an integration test uses the real one. An end-to-end test shows that the parts work together, but it is the slowest, and its failure can come from anywhere in the flow.
 
-In the examples, the unit test is about adding up amounts, so it mocks where they come from. The integration test is about reading them from the database, so it uses a real one: `testDatabase` connects to a database that starts empty.
+The examples use the test runner [Jest](https://jestjs.io/). In the examples, the unit test is about adding up amounts, so it mocks where they come from. The integration test is about reading them from the database, so it uses a real one: `testDatabase` connects to a database that starts empty.
 
 Good, a unit test in TypeScript:
 

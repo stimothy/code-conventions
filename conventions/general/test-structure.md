@@ -1,6 +1,6 @@
 # Test structure
 
-How a test is laid out in the arrange, act, assert (AAA) format and kept clear with private and shared helpers. [Testing](testing.md) covers how tests are used to write code and which tests to write.
+How a test is laid out in the arrange, act, assert (AAA) format and uses private and shared helpers. [Testing](testing.md) covers how tests are used to write code and which tests to write.
 
 ## Write tests in the AAA format
 
