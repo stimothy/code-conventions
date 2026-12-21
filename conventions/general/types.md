@@ -8,11 +8,11 @@ Where possible, avoid `mixed`, `auto` and `any` types, and be explicit about the
 
 - **`mixed`**, as in PHP, accepts a value of every type.
 - **`any`**, as in TypeScript, accepts a value of every type and turns off type checking for it.
-- **`auto`**, as in C++, leaves the type for the compiler to work out, so the code does not show it.
+- **`auto`**, as in C++, leaves the type for the compiler to work out.
 
 Their counterparts in other languages count too.
 
-A type need not be written out when the same line already shows it, as in `const total = 5`. When the line does not show it, as in `const total = calculateTotal(order)`, write it out. Always write out the types of parameters, properties and return values.
+A type need not be written out when the same line already shows it, as in `const total = 5` or `auto invoice = Invoice(...)`. Where the language allows it, write the type out when the line does not show it, as in `const total = calculateTotal(order)`, and always write out the types of parameters, properties and return values.
 
 An explicit type tells the reader what a variable holds, without searching the code for where its value comes from. With `mixed` and `any`, tools also cannot tell that a value of the wrong type is passed in, so the mistake is easily missed until the code runs. A written type next to a value that already shows it only repeats it.
 
