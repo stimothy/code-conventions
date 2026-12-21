@@ -39,7 +39,9 @@ Avoid directories whose number of files grows without bound. When a topic grows 
 
 At about 10 files in a directory, check whether the topic has clear subtopics, and split it if it does. The number is a prompt to look, not a limit: ten files that really are one topic can stay together.
 
-A directory with too many files is hard to scan, and the files that belong together are lost among the rest. After a split, each level shows a few subtopics to choose from, and the reader opens only the one they need. Without a number to prompt a look, a split is easily put off forever, but a hard limit would force artificial splits.
+Some directories are exceptions, because they hold a series that is meant to keep growing, such as database migrations or the daily ledgers of a decision log. Leave such a series together.
+
+A directory with too many files is hard to scan, and the files that belong together are lost among the rest. After a split, each level shows a few subtopics to choose from, and the reader opens only the one they need. Without a number to prompt a look, a split is easily put off forever, but a hard limit would force artificial splits. The files of a series are all of one kind and are found by their date or number, so there are no subtopics to split them by.
 
 In the example, `...` stands for files left out to keep it short. In the bad version, `billing/` is well past 10 files and has clear subtopics. The good version splits it into invoices and payments. Payments alone still had more than 10 files, with refunds as a clear subtopic, so refunds have a subdirectory of their own.
 
