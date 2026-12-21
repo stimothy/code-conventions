@@ -14,8 +14,16 @@ For anything larger than a small fix, open an issue first, so that the idea can 
 
 1. Fork the repository and create a branch in your fork.
 2. Make your change, and keep it to one topic. Update any documentation the change affects.
-3. Open a pull request against `master` and fill in the template.
-4. Answer the review comments. Every review conversation must be resolved before the pull request can be merged.
+3. If you changed a Markdown file, lint it. This needs [Node.js](https://nodejs.org/) 22 or later. Install the linter once, then run it:
+
+   ```sh
+   npm ci --ignore-scripts
+   npm run lint:md
+   ```
+
+   `npm run lint:md:fix` fixes what can be fixed automatically. The same check runs on every pull request, and it must pass on a branch that contains the latest `master` before the pull request can merge.
+4. Open a pull request against `master` and fill in the template.
+5. Answer the review comments. Every review conversation must be resolved before the pull request can be merged.
 
 The `master` branch changes only by pull request. The maintainer reviews and merges them.
 
