@@ -82,6 +82,8 @@ has_release() {
 }
 
 # Create the release of tag $1, unless it exists. HIGHEST must be current.
+# The request names no target_commitish. The tag exists, so it would be unused, and GitHub refuses
+# the workflow's token when that commit's workflow files differ from the default branch's.
 ensure_release() {
   if has_release "$1"; then
     echo "$1 is already released."
@@ -90,8 +92,8 @@ ensure_release() {
   latest=false
   [ "$1" = "$HIGHEST" ] && latest=true
   commit=$(git rev-parse --verify "$1^{commit}") || die "could not read the tag $1"
-  if err=$(gh api "$API/releases" --method POST --silent -f tag_name="$1" -f target_commitish="$commit" \
-    -f name="$1" -F generate_release_notes=true -f make_latest="$latest" 2>&1); then
+  if err=$(gh api "$API/releases" --method POST --silent -f tag_name="$1" -f name="$1" \
+    -F generate_release_notes=true -f make_latest="$latest" 2>&1); then
     echo "Released $1 on $commit."
   elif has_release "$1"; then
     echo "$1 was released by another run."

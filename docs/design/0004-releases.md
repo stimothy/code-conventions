@@ -3,7 +3,7 @@ id: "0004"
 title: Releases
 description: "How every merge becomes a release: how the version follows from the pull request's label, how merges in quick succession are kept in order, and what to do when a release fails."
 createdAt: 2026-12-21T05:57:32Z
-updatedAt: 2026-12-21T05:57:32Z
+updatedAt: 2026-12-21T06:05:31Z
 ---
 
 # Releases
@@ -51,6 +51,8 @@ The script does not depend on that order. It releases every merge that follows t
 
 A failed run leaves the commit it names without a complete release, and it also holds back every later merge, so that no release is lost or out of order. The error in the run says what is wrong. Correct it, and then re-run the failed run from the Actions page or with `gh run rerun <run-id>`. If later merges have failed for the same reason, re-running the newest failed run releases them all.
 
+Until the first release exists, nothing is held back. If the first run fails, merge nothing else until re-running it has succeeded. If it needs a repair by pull request, give that pull request the release label of the first one: its release then takes the first version and contains both, and the first run can stay failed.
+
 - When the merged pull request has no release label or more than one, correct its labels. The script reads them again on every run, and a label can still be changed after the merge.
 - When a lookup or a request to GitHub failed, running it again is enough.
-- When no merged pull request belongs to a commit, or GitHub keeps refusing the tag, running it again does not help. The ruleset on `master` prevents the first case. The second could occur when a release is late and a later merge has changed a workflow file, because GitHub restricts what a workflow's token may do with those files. The Commander then decides how to go on.
+- When no merged pull request belongs to a commit, or GitHub keeps refusing the tag, running it again does not help. The ruleset on `master` prevents the first case. The second could occur when a release is late and a later merge has changed a workflow file, because GitHub restricts what a workflow's token may do with those files. Creating tags by hand is not allowed, so ask the Commander, who may allow an exception for this one case. The way out is then to create exactly the tag that the error names, on the commit that it names, with the maintainer's own credentials, and to re-run the newest failed run. That run creates the release. If it stops at another commit for the same reason, that commit needs its own permission and tag.
