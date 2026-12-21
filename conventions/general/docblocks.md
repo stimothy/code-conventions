@@ -1,12 +1,12 @@
 # Docblocks
 
-Documentation comments on public and exported functions, in any language.
+Documentation comments on everything public or exported, in any language.
 
-## Document public functions with a docblock
+## Document everything public with a docblock
 
-Add a docblock comment to every public or exported function, including public methods. Write it in the documentation format that is the convention of the language.
+Add a docblock comment to everything public or exported: functions, methods, variables, constants, classes, types, interfaces and so on. Write it in the documentation format that is the convention of the language.
 
-A docblock tells callers what a function does and how to use it without reading its code. Editors and documentation tools can show it when it follows the language's own format.
+A docblock tells the people who use your code what each part is for and how to use it, without reading the code behind it. Editors and documentation tools can show it when it follows the language's own format.
 
 The table gives examples of these formats. For any other language, use that language's own standard.
 
@@ -23,29 +23,57 @@ The table gives examples of these formats. For any other language, use that lang
 Good, in TypeScript:
 
 ```typescript
+/** How long a user can be idle before they have to sign in again. */
+export const SESSION_TIMEOUT_MINUTES = 30;
+```
+
+Bad:
+
+```typescript
+export const SESSION_TIMEOUT_MINUTES = 30;
+```
+
+## Say what the signature cannot
+
+Say in the docblock what the signature cannot: the purpose, the errors the code can raise and any side effects. Do not merely repeat names and types. Leave out errors and side effects where there are none.
+
+The reader already sees the names and types, so a docblock that only repeats them adds nothing. An error or a side effect that is not mentioned surprises whoever uses the code.
+
+Good, in TypeScript:
+
+```typescript
 /**
- * Converts a temperature from Celsius to Fahrenheit.
+ * Loads the signed-in user for a request and keeps their session alive.
  *
- * @param celsius - The temperature in degrees Celsius.
- * @returns The temperature in degrees Fahrenheit.
+ * Restarts the session's idle timeout.
+ *
+ * @param sessionId - The value of the session cookie.
+ * @returns The user who owns the session.
+ * @throws {@link SessionExpiredError} if the session has timed out.
  */
-export function toFahrenheit(celsius: number): number {
-  return celsius * 1.8 + 32;
+export async function getUser(sessionId: string): Promise<User> {
+  // ...
 }
 ```
 
-Good, in Python, where the docblock is a string inside the function and PEP 257 defines no `@param` or `@returns` tags:
+Good, in Python, where the docblock is a string inside the function and PEP 257 defines no tags such as `@param`:
 
 ```python
-def to_fahrenheit(celsius: float) -> float:
-    """Convert a temperature from degrees Celsius to degrees Fahrenheit."""
-    return celsius * 1.8 + 32
+def get_user(session_id: str) -> User:
+    """Load the signed-in user for a request and keep their session alive.
+
+    The session ID is the value of the session cookie. Restarts the
+    session's idle timeout. Returns the user who owns the session, and
+    raises SessionExpiredError if the session has timed out.
+    """
+    ...
 ```
 
 Bad, in TypeScript:
 
 ```typescript
-export function toFahrenheit(celsius: number): number {
-  return celsius * 1.8 + 32;
+/** Gets the user. */
+export async function getUser(sessionId: string): Promise<User> {
+  // ...
 }
 ```
