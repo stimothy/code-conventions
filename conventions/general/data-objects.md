@@ -11,7 +11,9 @@ Represent domain objects and DTOs as typed objects, not as associative arrays. F
 
 In a language without classes, use its own typed equivalent, such as a struct, a record or a typed interface. The equivalents of an associative array in other languages count as one too, such as a dictionary, a map or an untyped object.
 
-A typed object says in one place which properties there are and what type each one has, so readers, editors and tools can rely on it. An associative array says neither: a reader has to search the code for its keys, and a misspelled key or a wrong type is easily missed until the code runs.
+Data from outside, such as JSON, form input and database rows, often arrives as an associative array. Turn it into a typed object as soon as it enters your code.
+
+A typed object says in one place which properties there are and what type each one has, so readers, editors and tools can rely on it. An associative array says neither: a reader has to search the code for its keys, and a misspelled key or a wrong type is easily missed until the code runs. When outside data is turned into an object right away, the untyped version never travels further into the code.
 
 In the good version, `Parcel` tells what `parcelLabel` can use. In the bad version, nothing in the signature does.
 
