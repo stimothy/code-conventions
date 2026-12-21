@@ -1,6 +1,6 @@
 # Testing
 
-How tests are used to write code, how a test is laid out and kept clear with helpers, and which tests to write. It also covers how much of the code the tests should run, and what to do when a test or another check fails.
+How tests are used to write code and which tests to write. It also covers how much of the code the tests should run, and what to do when a test or another check fails. [Test structure](test-structure.md) covers how a test is laid out and uses helpers.
 
 ## Work by TDD principles
 
@@ -11,132 +11,6 @@ Work by the principles of test-driven development (TDD): let a test lead each pi
 3. Refactor, which means improving the code without changing what it does, and keep the tests passing.
 
 A test written first makes you decide what the code should do before you write it. Seeing it fail shows that it can catch the mistake it is meant to catch. Small steps make the cause of a failure easy to find, and passing tests make it safe to improve the code.
-
-## Write tests in the AAA format
-
-Write each test in the arrange, act, assert (AAA) format, with its three parts in this order:
-
-1. **Arrange:** set up what the test needs.
-2. **Act:** run the behavior being tested.
-3. **Assert:** check that the result is what it should be.
-
-Separate the parts with a blank line, and do not mark them with comments.
-
-Only in a test that expects an error may act and assert be one step. Arrange is still separated from it by a blank line.
-
-When every test has the same shape, a reader sees at once what it starts from, what it does and what it expects. That also makes it easier to tell what went wrong when it fails. Blank lines are enough to show the parts, and comments would only repeat the same three words in every test. For an expected error, most test tools run the behavior inside the check, so that they can catch the error.
-
-The examples use the `test` and `expect` functions of the test runner [Jest](https://jestjs.io/). In the bad version, the test asserts before it acts, goes back to arranging after that, and does not separate its parts.
-
-Good, in TypeScript:
-
-```typescript
-import { Invoice } from "./invoice";
-import { Payment } from "./payment";
-
-test("a payment lowers the amount due on an invoice", (): void => {
-  const invoice = new Invoice({ totalInCents: 5000 });
-  const payment = new Payment({ amountInCents: 2000 });
-
-  invoice.recordPayment(payment);
-
-  expect(invoice.amountDueInCents()).toBe(3000);
-});
-```
-
-Good, in a test that expects an error:
-
-```typescript
-import { Invoice } from "./invoice";
-import { OverpaymentError } from "./overpayment-error";
-import { Payment } from "./payment";
-
-test("a payment above the amount due is refused", (): void => {
-  const invoice = new Invoice({ totalInCents: 5000 });
-  const oversizedPayment = new Payment({ amountInCents: 6000 });
-
-  expect((): void => invoice.recordPayment(oversizedPayment)).toThrow(OverpaymentError);
-});
-```
-
-Bad:
-
-```typescript
-import { Invoice } from "./invoice";
-import { Payment } from "./payment";
-
-test("a payment lowers the amount due on an invoice", (): void => {
-  const invoice = new Invoice({ totalInCents: 5000 });
-  expect(invoice.amountDueInCents()).toBe(5000);
-  const payment = new Payment({ amountInCents: 2000 });
-  invoice.recordPayment(payment);
-  expect(invoice.amountDueInCents()).toBe(3000);
-});
-```
-
-## Lean on well-named private helpers
-
-Lean on private helpers where possible to take the noise out of a test, and name them very well. A private helper belongs to one test file.
-
-A reader of the test then sees at once what it is about. The name of a helper tells what it does, so the reader need not go through all the setup to know.
-
-[Naming](naming.md#let-code-carry-its-own-meaning) says how a name carries meaning, and [File layout](file-layout.md#order-the-contents-of-a-file) puts private functions last in the file.
-
-In the good version, the name of the helper says the one thing about the customer that matters to the test. In the bad version, that is lost among the details of the setup.
-
-Good, in TypeScript:
-
-```typescript
-import { Address } from "./address";
-import { Customer } from "./customer";
-import { Invoice } from "./invoice";
-
-test("a customer with an overdue invoice cannot order on credit", (): void => {
-  const customer: Customer = customerWithOverdueInvoice();
-
-  const canOrder: boolean = customer.canOrderOnCredit();
-
-  expect(canOrder).toBe(false);
-});
-
-function customerWithOverdueInvoice(): Customer {
-  const address = new Address({ street: "1 Main Street", city: "Springfield" });
-  const customer = new Customer({ name: "Alex Smith", address });
-  const invoice = new Invoice({ totalInCents: 5000 });
-  invoice.setDueDate(new Date("2020-01-31"));
-  customer.addInvoice(invoice);
-
-  return customer;
-}
-```
-
-Bad:
-
-```typescript
-import { Address } from "./address";
-import { Customer } from "./customer";
-import { Invoice } from "./invoice";
-
-test("a customer with an overdue invoice cannot order on credit", (): void => {
-  const address = new Address({ street: "1 Main Street", city: "Springfield" });
-  const customer = new Customer({ name: "Alex Smith", address });
-  const invoice = new Invoice({ totalInCents: 5000 });
-  invoice.setDueDate(new Date("2020-01-31"));
-  customer.addInvoice(invoice);
-
-  const canOrder: boolean = customer.canOrderOnCredit();
-
-  expect(canOrder).toBe(false);
-});
-```
-
-## Share helpers for common objects
-
-Create shared test helpers for common objects that are used throughout many tests, such as a product with a name and a price.
-
-File a shared helper by its topic, such as with the code for products, and not in a grab bag such as `helpers/`, as [Directories](directories.md#organize-directories-by-major-topic) says.
-
-A shared helper saves each test the overhead of creating common objects.
 
 ## Follow the testing pyramid
 
@@ -150,7 +24,7 @@ Where the code has a [port](architecture.md#focus-on-plug-and-play-ports), a moc
 
 A unit test is quick to run, and its failure points to one piece of code, so the pyramid has the most of them. A mock cannot show that the code works with the real database, so an integration test uses the real one. An end-to-end test shows that the parts work together, but it is the slowest, and its failure can come from anywhere in the flow.
 
-In the examples, the unit test is about adding up amounts, so it mocks where they come from. The integration test is about reading them from the database, so it uses a real one: `testDatabase` connects to a database that starts empty.
+The examples use the test runner [Jest](https://jestjs.io/). In the examples, the unit test is about adding up amounts, so it mocks where they come from. The integration test is about reading them from the database, so it uses a real one: `testDatabase` connects to a database that starts empty.
 
 Good, a unit test in TypeScript:
 

@@ -1,6 +1,6 @@
 # Testing
 
-How tests of a web app render the DOM, in React, Angular and similar frameworks. [Testing](../general/testing.md) in the general conventions covers tests of every kind.
+How tests of a web app render the DOM, in React, Angular and similar frameworks. [Testing](../general/testing.md) and [Test structure](../general/test-structure.md) in the general conventions cover tests of every kind.
 
 ## Group DOM rendering in tests
 
