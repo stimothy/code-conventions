@@ -23,7 +23,7 @@ Each topic has its own file, `<subject>/<topic>.md`, with the topic in kebab-cas
 2. One or two sentences that say what the topic covers, and any other subject it holds for.
 3. One H2 per convention. Under it comes the rule first, in the imperative, and then the reason for it. A short good and bad example follows where it helps.
 
-A link from a convention goes only to another convention in its own subject or in `general`, and never to this guide, because the conventions are installed into projects without this guide, and a project can leave other subjects out.
+A relative link from a convention goes only to another convention in its own subject or in `general`, and never to this guide, because the conventions are installed into projects without this guide, and a project can leave other subjects out. Links to other sites and to a heading in the same file are not limited.
 
 The example below shows the form only. It is made up, about an imaginary tea-brewing language, and is **not** one of the conventions.
 

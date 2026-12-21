@@ -343,6 +343,7 @@ snapshot "$F" >"$TMP/before"
 run "$F"
 snapshot "$F" >"$TMP/after"
 check "the generator refuses invalid sources" rc_is 1
+check "the generator says that it wrote nothing" out_has "the sources are not valid, so nothing was written"
 check "the generator writes nothing when the sources are invalid" cmp -s "$TMP/before" "$TMP/after"
 
 F=$(built)
@@ -380,6 +381,29 @@ check "a scope line with no scope fails" fails_with "$F" 'general/scoped.md has 
 F=$(built)
 sed 's|^general/always.md .*|general/always.md always **/*.ts|' "$F/seed-sources/scopes.txt" >"$TMP/scopes" && cp "$TMP/scopes" "$F/seed-sources/scopes.txt"
 check "always together with globs fails" fails_with "$F" 'general/always.md is "always" and also has globs'
+
+F=$(built)
+sed 's|^general/scoped.md .*|general/scoped.md **/*.ts always|' "$F/seed-sources/scopes.txt" >"$TMP/scopes" && cp "$TMP/scopes" "$F/seed-sources/scopes.txt"
+check "always after globs fails" fails_with "$F" 'general/scoped.md is "always" and also has globs'
+
+F=$(built)
+rm "$F/seed-sources/scopes.txt"
+check "a missing scope list fails and is named" \
+  fails_with "$F" "the scope list seed-sources/scopes.txt is missing"
+
+F=$(built)
+rm -r "$F/conventions"
+check "a missing conventions/ fails and is named" fails_with "$F" "conventions/ is missing"
+
+F=$(built)
+snapshot "$F" >"$TMP/before"
+(cd "$F" && TMPDIR="$TMP/no-such-folder" "$SH" scripts/build-seed.sh) </dev/null >"$OUT" 2>&1
+RC=$?
+snapshot "$F" >"$TMP/after"
+check "a temporary folder that cannot be made stops the generator" \
+  out_has "cannot make a temporary folder"
+check "the generator then exits 1" rc_is 1
+check "the generator then leaves the seed as it was" cmp -s "$TMP/before" "$TMP/after"
 
 F=$(built)
 echo "See [the guide](../README.md)." >>"$F/conventions/general/scoped.md"

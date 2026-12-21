@@ -13,8 +13,11 @@
 # its text unchanged, with `paths` front matter in front only when the scope
 # list gives it globs. The pointer rule is copied to
 # seed/rules/code-conventions/overview.md unchanged. Everything else under
-# seed/rules/ is removed. docs/design/0005-rule-files.md describes the files,
-# the scope list and the checks.
+# seed/rules/ is removed, except that when anything there is a symbolic link
+# or has a name with a character other than letters, digits, '.', '_' and
+# '-', nothing is compared or removed and the run stops.
+# docs/design/0005-rule-files.md describes the files, the scope list and the
+# checks.
 #
 # Both modes first check the sources and stop, writing nothing, when the scope
 # list misses a convention, names no convention or holds a bad glob, or when a
@@ -141,7 +144,7 @@ for f in "$CONV"/*/*.md; do
     continue
   fi
   case $c in
-    *[!A-Za-z0-9._/-]* | .* | */.*)
+    *[!A-Za-z0-9._/-]*)
       problem "conventions/$c: its name holds a character other than letters, digits, '.', '_' and '-'"
       continue
       ;;

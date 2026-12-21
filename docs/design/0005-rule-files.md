@@ -3,7 +3,7 @@ id: "0005"
 title: Rule files
 description: "How the conventions become Claude Code rule files in a committed seed/: the scope list and where each convention loads, the generator and its check, and what keeps the seed current."
 createdAt: 2026-12-21T22:41:14Z
-updatedAt: 2026-12-21T23:13:19Z
+updatedAt: 2026-12-21T23:36:41Z
 ---
 
 # Rule files
@@ -94,8 +94,8 @@ Two facts about Claude Code are not confirmed: whether it matches globs with reg
 
 `scripts/build-seed.sh --check` writes nothing in the repository. It exits with status 1, naming each fault, when:
 
-- a source is a symbolic link, at any level: `conventions/`, a subject folder, a convention, `seed-sources/`, the scope list or the pointer rule, because a link could bring in text from outside the repository;
-- the pointer rule or the scope list is missing, `conventions/` holds no convention, a convention is not a plain file, or its name holds a character other than letters, digits, `.`, `_` and `-`;
+- a source is a symbolic link, at any level: `conventions/`, any entry at the top of it such as a subject folder, a convention, `seed-sources/`, the scope list or the pointer rule, because a link could bring in text from outside the repository;
+- `conventions/`, the pointer rule or the scope list is missing, `conventions/` holds no convention, a convention is not a plain file, or its name holds a character other than letters, digits, `.`, `_` and `-`;
 - a convention starts with front matter of its own, which would override the scope list;
 - a definition in the scope list has no glob, a name that is not in lower-case kebab-case, or the name of an earlier definition;
 - a convention has no line in the scope list or a second one, a line names no convention or gives no scope, or a line uses a name that is not defined;
