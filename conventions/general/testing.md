@@ -1,6 +1,6 @@
 # Testing
 
-How tests are used to write code, how a test is laid out, and which tests to write.
+How tests are used to write code, how a test is laid out and kept clear with helpers, and which tests to write.
 
 ## Work by TDD principles
 
@@ -73,6 +73,70 @@ test("a payment lowers the amount due on an invoice", () => {
   expect(invoice.amountDueInCents()).toBe(3000);
 });
 ```
+
+## Lean on well-named private helpers
+
+Lean on private helpers where possible to take the noise out of a test, and name them very well. A private helper belongs to one test file.
+
+A reader of the test then sees at once what it is about. The name of a helper tells what it does, so the reader need not go through all the setup to know.
+
+[Naming](naming.md#let-code-carry-its-own-meaning) says how a name carries meaning, and [File layout](file-layout.md#order-the-contents-of-a-file) puts private functions last in the file.
+
+In the good version, the name of the helper says the one thing about the customer that matters to the test. In the bad version, that is lost among the details of the setup.
+
+Good, in TypeScript:
+
+```typescript
+import { Address } from "./address";
+import { Customer } from "./customer";
+import { Invoice } from "./invoice";
+
+test("a customer with an overdue invoice cannot order on credit", () => {
+  const customer: Customer = customerWithOverdueInvoice();
+
+  const canOrder: boolean = customer.canOrderOnCredit();
+
+  expect(canOrder).toBe(false);
+});
+
+function customerWithOverdueInvoice(): Customer {
+  const address = new Address({ street: "1 Main Street", city: "Springfield" });
+  const customer = new Customer({ name: "Alex Smith", address });
+  const invoice = new Invoice({ totalInCents: 5000 });
+  invoice.setDueDate(new Date("2020-01-31"));
+  customer.addInvoice(invoice);
+
+  return customer;
+}
+```
+
+Bad:
+
+```typescript
+import { Address } from "./address";
+import { Customer } from "./customer";
+import { Invoice } from "./invoice";
+
+test("a customer with an overdue invoice cannot order on credit", () => {
+  const address = new Address({ street: "1 Main Street", city: "Springfield" });
+  const customer = new Customer({ name: "Alex Smith", address });
+  const invoice = new Invoice({ totalInCents: 5000 });
+  invoice.setDueDate(new Date("2020-01-31"));
+  customer.addInvoice(invoice);
+
+  const canOrder: boolean = customer.canOrderOnCredit();
+
+  expect(canOrder).toBe(false);
+});
+```
+
+## Share helpers for common objects
+
+Create shared test helpers for common objects that are used throughout many tests, such as a customer with a name and an address.
+
+A shared helper saves each test the overhead of creating those objects.
+
+File a shared helper by its topic, such as with the code for customers, and not in a grab bag such as `helpers/`, as [Directories](directories.md#organize-directories-by-major-topic) says.
 
 ## Follow the testing pyramid
 
