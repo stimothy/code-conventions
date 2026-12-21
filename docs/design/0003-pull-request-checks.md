@@ -3,7 +3,7 @@ id: "0003"
 title: Pull request checks
 description: "What a pull request passes through before it merges: the Markdown lint and release label checks, CodeRabbit's review and the merge gate, and the script that waits for each of them."
 createdAt: 2026-12-21T05:38:28Z
-updatedAt: 2026-12-21T06:08:13Z
+updatedAt: 2026-12-21T07:18:25Z
 ---
 
 # Pull request checks
@@ -17,9 +17,11 @@ A ruleset on `master` makes GitHub refuse the merge until both required checks h
 - `Markdown lint` checks the formatting of the Markdown files. [Markdown linting](0002-markdown-linting.md) describes it.
 - `release-label` checks that the pull request has exactly one release label, which decides the version of the release that its merge creates. [Releases](0004-releases.md) describes the labels and what happens after the merge.
 
-The [release label workflow](../../.github/workflows/release-label.yml) runs when a pull request is opened, reopened or pushed to, and when a label is added or removed. It always succeeds for a pull request that a bot opened, such as Dependabot. It checks out no code and needs no access to the repository, so it works in the same way for a pull request from a fork.
+The [release label workflow](../../.github/workflows/release-label.yml) runs when a pull request is opened, reopened, pushed to or marked ready for review, and when a label is added or removed. While the pull request is a draft, the workflow skips its job. It always succeeds for a pull request that a bot opened, such as Dependabot. It checks out no code and needs no access to the repository, so it works in the same way for a pull request from a fork.
 
-Each run judges the labels as they were when it was triggered, and a newer run cancels an older one. After a label changes, wait for the new run. Re-running an old one judges the old labels again.
+Each run judges the labels as they were when it was triggered, and on a pull request that is ready, a newer run cancels an older one. After a label changes, wait for the new run. Re-running an old one judges the old labels again.
+
+Drafts are skipped because of that cancelling. Opening a ready pull request with its label starts two runs at the same moment, one for the opening and one for the label. Sometimes the newer run is the one that is cancelled, and GitHub then keeps the pull request blocked although the other run passed. The project opens its pull requests as drafts, so the label is already in place when marking the pull request ready starts a single run. Runs on a draft never cancel each other or wait for each other, because a cancelled one would show as a failed check on the draft. A pull request that was never a draft can still get stuck in this way, and so can one whose labels change quickly after it is ready. [CLAUDE.md](../../CLAUDE.md#git-and-pull-requests) has the remedy.
 
 ## CodeRabbit
 
@@ -63,5 +65,7 @@ The merge gate is the list of conditions under which an agent may merge, defined
 | `ready` | Does what GitHub knows of the merge gate hold? |
 
 A mistaken `rate-limited` would let a pull request merge without its review. The script therefore looks for the marker CodeRabbit puts in its notices, not for the words alone, and never gives that answer once CodeRabbit has submitted a review. The markers and headings are CodeRabbit's own and may change. The script would then answer `reviewing` for a notice it no longer recognized.
+
+GitHub counts a skipped check as passed, and so does the script, because CodeRabbit's check is skipped when it is rate-limited. The exception is `release-label`. Just after a pull request is marked ready, GitHub may still show the check that was skipped on the draft, because the new run is not registered yet. On a pull request that is not a draft, `checks` and `ready` therefore treat a skipped `release-label` as pending. On a draft it counts as passed, so that `checks` can finish there.
 
 The script's header describes its results, exit codes, timeouts and limits.
