@@ -18,3 +18,5 @@ A question's priority says how urgently it needs an answer, and the priorities a
 
 | ID | Area | Question | Rank | Priority | Raised By | Created At |
 | --- | --- | --- | --- | --- | --- | --- |
+| [Q0001](questions/Q0001-require-markdown-lint.md) | Checks | Must the `Markdown lint` check pass before a pull request can merge into the default branch? | R1 | P4 | Quartermaster | 2026-12-21T05:22:07Z |
+| [Q0002](questions/Q0002-dependabot-alerts.md) | Security | Should GitHub's Dependabot watch the project's dependencies for known vulnerabilities? | R1 | P4 | Quartermaster | 2026-12-21T05:22:07Z |

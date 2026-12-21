@@ -15,7 +15,8 @@ Nothing right now.
 
 This section lists work that needs a decision or input from the Commander.
 
-Nothing right now.
+- Requiring the `Markdown lint` check before a merge waits on [Q0001](questions/Q0001-require-markdown-lint.md).
+- Watching the project's dependencies for vulnerabilities waits on [Q0002](questions/Q0002-dependabot-alerts.md).
 
 ## Up next
 
