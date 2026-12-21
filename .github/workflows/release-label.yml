@@ -6,14 +6,16 @@ on:
 
 permissions: {}
 
+# A newer run cancels an older one, but each run on a draft has a group of its own: these runs
+# only skip the job, and a cancelled one would show as a failed check.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.draft && github.run_id || github.event.pull_request.number }}
   cancel-in-progress: true
 
 jobs:
   release-label:
     name: release-label
-    # A draft can get its label without starting runs that cancel each other.
+    # A draft can get its label before the check judges it.
     if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
