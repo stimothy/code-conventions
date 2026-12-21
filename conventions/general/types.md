@@ -12,17 +12,21 @@ Where possible, avoid `mixed`, `auto` and `any` types, and be explicit about the
 
 Their counterparts in other languages count too.
 
-An explicit type tells the reader what a variable holds, without searching the code for where its value comes from. With `mixed` and `any`, tools also cannot tell that a value of the wrong type is passed in, so the mistake is easily missed until the code runs.
+A type need not be written out when the same line already shows it, as in `const total = 5`. When the line does not show it, as in `const total = calculateTotal(order)`, write it out. Always write out the types of parameters, properties and return values.
+
+An explicit type tells the reader what a variable holds, without searching the code for where its value comes from. With `mixed` and `any`, tools also cannot tell that a value of the wrong type is passed in, so the mistake is easily missed until the code runs. A written type next to a value that already shows it only repeats it.
 
 [Data objects](data-objects.md#use-typed-objects-not-associative-arrays) says how to give domain objects and DTOs a type.
 
-In the good version, the signature says that `reminderDate` takes a date and returns one. In the bad version, a call that passes the invoice number instead goes unnoticed.
+In the good version, the signature says that `reminderDate` takes an invoice and returns a date, and `dueDate` has a written type because its line does not show one. In the bad version, a call that passes something other than an invoice goes unnoticed, and nothing shows what `dueDate` holds. `daysAfterDueDate` needs no written type in either, because its value shows that it is a number.
 
 Good, in TypeScript:
 
 ```typescript
 /** Works out when to remind a customer of an invoice that is still unpaid. */
-export function reminderDate(dueDate: Date): Date {
+export function reminderDate(invoice: Invoice): Date {
+  const daysAfterDueDate = 14;
+  const dueDate: Date = findDueDate(invoice);
   // ...
 }
 ```
@@ -31,7 +35,9 @@ Bad:
 
 ```typescript
 /** Works out when to remind a customer of an invoice that is still unpaid. */
-export function reminderDate(dueDate: any): any {
+export function reminderDate(invoice: any): any {
+  const daysAfterDueDate = 14;
+  const dueDate = findDueDate(invoice);
   // ...
 }
 ```
