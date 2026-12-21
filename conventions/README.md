@@ -59,4 +59,5 @@ Every topic has a row here, `general` first and then the other subjects in alpha
 | `general` | General | [Design principles](general/design-principles.md) | Focus on DRY and SOLID when coding, with what each principle means. |
 | `general` | General | [Directories](general/directories.md) | Organize directories by major topic, avoid grab bags, and split a topic that grows too big into subdirectories by its major subtopics. |
 | `general` | General | [Docblocks](general/docblocks.md) | Document everything public or exported with a docblock in the format of the language, and say what the signature cannot. |
+| `general` | General | [File layout](general/file-layout.md) | Order imports alphabetically within the groups of the language, and order the contents of a file from constants to private functions. |
 | `general` | General | [Naming](general/naming.md) | Let names and well-scoped functions carry the meaning instead of comments, and avoid abbreviations that are not well known. |
