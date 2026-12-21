@@ -4,9 +4,9 @@ The order of what is inside a source file.
 
 ## Order imports alphabetically
 
-Order the imports of a file alphabetically.
+Order the imports of a file alphabetically. Where the convention of the language puts imports into groups, keep its groups and order the imports alphabetically inside each one.
 
-In an alphabetical list, a reader can find an import or see that it is missing at a glance, and nobody has to decide where a new one goes.
+In an alphabetical list, a reader can find an import or see that it is missing at a glance, and nobody has to decide where a new one goes. Keeping the groups of the language lets its usual formatters do the ordering.
 
 Good, in TypeScript:
 
@@ -16,7 +16,20 @@ import { Invoice } from "./invoice";
 import { Payment } from "./payment";
 ```
 
-Bad:
+Good, in Python, whose convention has three groups: the standard library, installed packages and your own code:
+
+```python
+import datetime
+import json
+
+import numpy
+import requests
+
+import billing
+import shipping
+```
+
+Bad, in TypeScript:
 
 ```typescript
 import { Payment } from "./payment";
@@ -32,11 +45,12 @@ Order the contents of a file like this:
 2. Class properties
 3. Constructors
 4. Public functions
-5. Protected and private functions
+5. Protected functions
+6. Private functions
 
 Functions include methods. Imports stay above the constants, because many languages expect them first. A constant that belongs to a class goes at the top of that class, and the rest of the class follows in the same order.
 
-When every file has the same order, a reader knows where to look for each part. What the code works with and what it offers to other code come first, and the details of how it works come last.
+When every file has the same order, a reader knows where to look for each part. What the code works with and what it offers to other code come first, and the details of how it works come last. The functions run from the most visible to the least visible.
 
 Good, in TypeScript:
 
