@@ -49,7 +49,7 @@ Confirm the gate with `scripts/wait-for-pr.sh <n> ready`, then merge with `gh pr
 
 **After the merge.** Clean up as the last step:
 
-1. In the main checkout, fast-forward the local `master` with `git pull --ff-only`. Never discard uncommitted changes there. If the fast-forward cannot run cleanly, stop and tell the Commander.
+1. In the main checkout, fast-forward the local `master`: with `git pull --ff-only` when it is on `master`, or with `git fetch origin master:master` when it is on another branch, where a pull would leave `master` behind. Never discard uncommitted changes there. If the fast-forward cannot run cleanly, stop and tell the Commander.
 2. Remove the change's worktree with `git worktree remove <path>`.
 3. Delete its local branch. `git branch -d` refuses it, because the merge was squashed. First confirm that the pull request is merged and that the branch has no commit that was not in it: `gh pr view <n> --json state,headRefOid` shows `MERGED`, and `git merge-base --is-ancestor <branch> <headRefOid>` succeeds. Then run `git branch -D <branch>`. GitHub deletes the remote branch on merge.
 
