@@ -9,7 +9,7 @@ It is not a changelog or a history.
 
 This section lists work being done now.
 
-- The series that installs the conventions into a project as Claude Code rule files is being built, as the study [S0001](study/S0001-install-conventions-as-rule-files.md) sets out. Its decisions so far are recorded from [D0031](decisions/2026-12-21.md#d0031-install-the-conventions-as-rule-files) to [D0037](decisions/2026-12-21.md#d0037-names-of-the-installer-and-its-folders). The change that divides the testing convention into two topics comes first, and the change that generates the rule files follows it.
+- The series that installs the conventions into a project as Claude Code rule files is being built, as the study [S0001](study/S0001-install-conventions-as-rule-files.md) sets out. Its decisions so far are recorded from [D0031](decisions/2026-12-21.md#d0031-install-the-conventions-as-rule-files) to [D0037](decisions/2026-12-21.md#d0037-names-of-the-installer-and-its-folders). The testing convention is divided into two topics, and the change that generates the rule files is next.
 
 ## Waiting on the Commander
 
