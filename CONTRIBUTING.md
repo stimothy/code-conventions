@@ -1,0 +1,30 @@
+# Contributing
+
+Thank you for your interest in this project. Everyone who takes part is expected to follow the [code of conduct](CODE_OF_CONDUCT.md).
+
+## Opening an issue
+
+Search the [existing issues](https://github.com/stimothy/code-conventions/issues) first. If yours is not there, [open a new one](https://github.com/stimothy/code-conventions/issues/new/choose) with the bug report or feature request form, or a blank issue if neither fits.
+
+Never report a security vulnerability in an issue. Follow the [security policy](SECURITY.md) instead.
+
+## Proposing a change
+
+For anything larger than a small fix, open an issue first, so that the idea can be discussed before you spend time on it.
+
+1. Fork the repository and create a branch in your fork.
+2. Make your change, and keep it to one topic. Update any documentation the change affects.
+3. Open a pull request against `master` and fill in the template.
+4. Answer the review comments. Every review conversation must be resolved before the pull request can be merged.
+
+The `master` branch changes only by pull request. The maintainer reviews and merges them.
+
+## Finding your way around
+
+The [documentation index](docs/README.md) lists the project's documentation.
+
+The maintainer develops this project with the [Claude War Table](.claude/war-table/README.md), a team of AI agents. You do not need to use it to contribute.
+
+## License
+
+By contributing, you agree that your contributions are licensed under the project's [MIT license](LICENSE).
