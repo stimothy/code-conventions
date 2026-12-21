@@ -6,7 +6,9 @@ The principles to focus on when designing and writing code.
 
 Focus on DRY, "Don't Repeat Yourself", when coding. It means that each piece of knowledge, such as a business rule, a value or a calculation, has one authoritative place in the system, and everything else uses it from there.
 
-Knowledge kept in several places has to be changed in all of them, and a missed one becomes a bug.
+Remove duplication when the copies would always change together. Leave code that only happens to look similar.
+
+Knowledge kept in several places has to be changed in all of them, and a missed one becomes a bug. Code that only looks similar changes for different reasons, so merging it ties together parts that should change apart.
 
 Good:
 
