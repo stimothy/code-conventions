@@ -1,0 +1,40 @@
+name: Release label
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, labeled, unlabeled]
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  release-label:
+    name: release-label
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require exactly one release label
+        env:
+          LABELS_JSON: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+          AUTHOR_TYPE: ${{ github.event.pull_request.user.type }}
+          AUTHOR_LOGIN: ${{ github.event.pull_request.user.login }}
+        run: |
+          set -euo pipefail
+
+          if [ "$AUTHOR_TYPE" = "Bot" ]; then
+            echo "PR author $AUTHOR_LOGIN is a bot: exempt from the release label requirement."
+            exit 0
+          fi
+
+          found="$(jq -r '.[] | select(. == "release:major" or . == "release:minor" or . == "release:patch")' <<<"$LABELS_JSON")"
+          count="$(grep -c . <<<"$found" || true)"
+
+          if [ "$count" -ne 1 ]; then
+            echo "::error::This PR has $count release labels; it needs exactly one of release:major (breaking change), release:minor (new feature) or release:patch (fix or small change)."
+            exit 1
+          fi
+
+          echo "Release label OK: ${found#release:} bump."

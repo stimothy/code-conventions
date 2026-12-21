@@ -23,9 +23,10 @@ For anything larger than a small fix, open an issue first, so that the idea can 
 
    `npm run lint:md:fix` fixes what can be fixed automatically. The same check runs on every pull request, and it must pass on a branch that contains the latest `master` before the pull request can merge.
 4. Open a pull request against `master` and fill in the template. Write its title in the [Conventional Commits](https://www.conventionalcommits.org/) form, such as `docs: explain the setup`. Pull requests are squash merged, so the title becomes the commit message.
-5. Answer the review comments. CodeRabbit, an automated reviewer, may also comment, and its comments are answered like any other. Every review conversation must be resolved before the pull request can be merged.
+5. Leave the `release-label` check to the maintainer. It fails until the maintainer gives the pull request a label that says what kind of release it becomes, so you need not worry when it fails at first.
+6. Answer the review comments. CodeRabbit, an automated reviewer, may also comment, and its comments are answered like any other. Every review conversation must be resolved before the pull request can be merged.
 
-The `master` branch changes only by pull request. The maintainer reviews and merges them.
+The `master` branch changes only by pull request. The maintainer reviews and merges them, and [each merge is released automatically](docs/design/0004-releases.md).
 
 ## Finding your way around
 
