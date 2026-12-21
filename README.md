@@ -1,9 +1,20 @@
 # code-conventions
 
-This project is at its very start. A description of what it is will follow.
+This repository holds the code conventions that its maintainer uses across projects, so that they are defined once and not again in every project. They are written for people and AI agents alike, and are added little by little.
+
+## How it is organized
+
+The conventions live in [conventions/](conventions/README.md) as plain Markdown files, one topic per file. Those that hold whatever the language, framework or tool are in `conventions/general/`. Every other convention is in a folder named after its subject, such as `conventions/typescript/` for a language or `conventions/github-actions/` for a tool. A folder appears with its first convention.
+
+## Looking up a convention
+
+Start from the [index of topics](conventions/README.md#index). Read the general topics that apply to your work, and then those of the subjects you use. Where a specific rule differs from a general one, the specific rule wins.
+
+How other projects will take in the conventions is not decided yet. For now, they are read here.
 
 ## Finding your way around
 
+- [Conventions](conventions/README.md) lists the conventions and explains how one is written.
 - The [documentation index](docs/README.md) lists the project's documentation.
 - [Contributing](CONTRIBUTING.md) explains how to open an issue or propose a change.
 - The [security policy](SECURITY.md) explains how to report a vulnerability privately.

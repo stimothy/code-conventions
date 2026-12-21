@@ -15,7 +15,21 @@ The project adds its own commands and rules below this line.
 - Run `npm run lint:md` after changing any Markdown file, and fix what it reports. `npm run lint:md:fix` applies the automatic fixes. Never change quoted words to satisfy the linter: before running the automatic fixes, put an HTML comment holding `markdownlint-disable` before a quote it reports and one holding `markdownlint-restore` after it. Do not end with `markdownlint-enable`, which also turns on the rules the project turned off.
 - Read [docs/design/0002-markdown-linting.md](docs/design/0002-markdown-linting.md) before changing `.markdownlint-cli2.jsonc` or the lint workflow.
 
-## Conventions
+## Adding a convention
+
+`conventions/` is this repository's product: the code conventions the Commander's projects share.
+
+- Follow [conventions/README.md](conventions/README.md) for where a convention goes and how it is written.
+- Keep the Commander's meaning. Never invent, widen or fill in a rule the Commander did not state.
+- If it is unclear what a rule means, or whether it is general or specific to a subject, ask the Commander through the Quartermaster. Do not guess.
+- Before writing, search `conventions/` for a convention that overlaps or conflicts with the new one. Extend one that overlaps instead of repeating it, and ask about a conflict.
+- Update the [index](conventions/README.md#index) in the same change.
+- Choose the release label by what the change does to a project that follows the conventions:
+  - `release:major`: a change or removal of a convention that makes a compliant project non-compliant.
+  - `release:minor`: a new convention.
+  - `release:patch`: a clarification or a change of wording.
+
+## Rules for working in this repository
 
 - Pin GitHub Actions to full commit SHAs with a `# vX.Y.Z` comment. Use least-privilege permissions.
 - Add no placeholder tooling (`package.json` and the like) until it is needed.
@@ -31,7 +45,7 @@ Git remotes and pull requests belong to the Quartermaster: it pushes, opens and 
 - Open the pull request as a draft with the template in `.github/PULL_REQUEST_TEMPLATE.md`, and set its release label at once with `gh pr create --draft --label <label>`. Mark it ready for review when its turn comes.
 - Use Conventional Commits (`feat:`, `fix:`, `docs:`, `chore:`, `ci:`) for pull request titles and commit messages. Squash merge only.
 - The required checks, and the project's only checks of its own, are `Markdown lint` and `release-label`.
-- Give every pull request exactly one release label: `release:major` (breaking), `release:minor` (feature) or `release:patch` (everything else). Set it with `gh pr edit <n> --add-label <label>`, also on pull requests from other people. Pull requests opened by a bot, such as Dependabot, need none: leave them unlabeled, and they create no release.
+- Give every pull request exactly one release label: `release:major` (breaking), `release:minor` (feature) or `release:patch` (everything else). For a convention, choose it as [Adding a convention](#adding-a-convention) says. Set it with `gh pr edit <n> --add-label <label>`, also on pull requests from other people. Pull requests opened by a bot, such as Dependabot, need none: leave them unlabeled, and they create no release.
 - Releases are automatic on merge. Never create tags or releases by hand. Re-run a `Release` run only while its merge has no release and no later version exists: read [docs/design/0004-releases.md](docs/design/0004-releases.md#when-a-merge-gets-no-release) first.
 - Update a branch from `master` by rebasing: `git fetch origin && git rebase origin/master`, then `git push --force-with-lease`. Never merge `master` into a branch and never use plain `--force`.
 - The ruleset requires 0 approvals, but `CODEOWNERS` (`* @stimothy`) stands for this rule: the Commander decides whether a pull request from anyone else is valid, and approves it before it merges.

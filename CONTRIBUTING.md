@@ -13,7 +13,7 @@ Never report a security vulnerability in an issue. Follow the [security policy](
 For anything larger than a small fix, open an issue first, so that the idea can be discussed before you spend time on it.
 
 1. Fork the repository and create a branch in your fork.
-2. Make your change, and keep it to one topic. Update any documentation the change affects.
+2. Make your change, and keep it to one topic. Update any documentation the change affects. If you add or change a convention, follow [the guide to the conventions](conventions/README.md).
 3. If you changed a Markdown file, lint it. This needs [Node.js](https://nodejs.org/) 22 or later. Install the linter once, then run it:
 
    ```sh
