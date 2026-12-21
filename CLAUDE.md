@@ -10,3 +10,7 @@ This project is worked on with the Claude War Table, a team of Claude agents led
 - Do not invent build or test commands.
 
 The project adds its own commands and rules below this line.
+
+- Install the linter with `npm ci --ignore-scripts`. It needs Node.js 22 or later.
+- Run `npm run lint:md` after changing any Markdown file, and fix what it reports. `npm run lint:md:fix` applies the automatic fixes.
+- Read [docs/design/0002-markdown-linting.md](docs/design/0002-markdown-linting.md) before changing `.markdownlint-cli2.jsonc` or the lint workflow.
