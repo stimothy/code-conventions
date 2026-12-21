@@ -1,0 +1,31 @@
+name: Release
+
+on:
+  push:
+    branches: [master]
+
+# One run at a time. By default GitHub keeps only the newest waiting run and cancels the others;
+# "queue: max" keeps up to 100 of them waiting.
+concurrency:
+  group: release
+  queue: max
+
+permissions: {}
+
+jobs:
+  release:
+    name: Release
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Release the merged pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/release.sh "$GITHUB_SHA"

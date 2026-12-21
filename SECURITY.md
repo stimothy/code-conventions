@@ -19,4 +19,4 @@ One person maintains this project, so there is no promised response time. There 
 
 ## Supported versions
 
-There are no releases yet. Only the latest commit on the default branch, `master`, is supported.
+Only the [latest release](https://github.com/stimothy/code-conventions/releases/latest) is supported. A fix is published as a new release, and older releases are not updated.

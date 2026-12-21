@@ -28,9 +28,11 @@ The project adds its own commands and rules below this line.
 Git remotes and pull requests belong to the Quartermaster: it pushes, opens and merges pull requests, and runs the [CodeRabbit process](#coderabbit-process). No other agent pushes, or opens, changes or merges a pull request. A Forgemaster commits only to the branch of its change.
 
 - Work on a branch and open a pull request. Name the branch `<type>/<short-kebab-summary>`, with the Conventional Commits type of the pull request title, such as `docs/record-initial-decisions`. Never push to `master` (a ruleset blocks it) and never force-push it.
-- Open the pull request as a draft with the template in `.github/PULL_REQUEST_TEMPLATE.md`. Mark it ready for review when its turn comes.
+- Open the pull request as a draft with the template in `.github/PULL_REQUEST_TEMPLATE.md`, and set its release label at once with `gh pr create --draft --label <label>`. Mark it ready for review when its turn comes.
 - Use Conventional Commits (`feat:`, `fix:`, `docs:`, `chore:`, `ci:`) for pull request titles and commit messages. Squash merge only.
-- The one required check, and the project's only check of its own, is `Markdown lint`.
+- The required checks, and the project's only checks of its own, are `Markdown lint` and `release-label`.
+- Give every pull request exactly one release label: `release:major` (breaking), `release:minor` (feature) or `release:patch` (everything else). Set it with `gh pr edit <n> --add-label <label>`, also on pull requests from other people. Dependabot's pull requests need none and create no release.
+- Releases are automatic on merge. Never create tags or releases by hand. If the `Release` workflow fails, no later merge is released until it is fixed: read [docs/design/0004-releases.md](docs/design/0004-releases.md#when-a-release-fails).
 - Update a branch from `master` by rebasing: `git fetch origin && git rebase origin/master`, then `git push --force-with-lease`. Never merge `master` into a branch and never use plain `--force`.
 - The ruleset requires 0 approvals, but `CODEOWNERS` (`* @stimothy`) stands for this rule: the Commander decides whether a pull request from anyone else is valid, and approves it before it merges.
 - Dependabot pull requests upgrade dependencies, which is R1. Merge them only on the Commander's instruction.
