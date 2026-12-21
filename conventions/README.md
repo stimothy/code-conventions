@@ -7,7 +7,7 @@ This folder holds the code conventions that the maintainer's projects share, so 
 The folder is flat, with one folder per subject:
 
 - `general/` holds a convention that applies whatever the language, framework or tool.
-- Any other convention goes in the folder of its subject, named in kebab-case, such as `typescript/`, `react/` or `github-actions/`. Whether the subject is a language, a framework or a tool makes no difference to where it goes. The index shows its kind.
+- Any other convention goes in the folder of its subject, named in kebab-case, such as `typescript/`, `react/` or `github-actions/`. Whether the subject is a language, a framework, a tool or a platform makes no difference to where it goes. The index shows its kind.
 
 A convention that holds for two subjects goes with the broader one, such as `javascript/` for a convention that also holds in TypeScript. The opening sentences of its topic name the other subject, so that people who work with that subject know it applies. When neither subject is broader, the maintainer decides.
 
@@ -51,7 +51,7 @@ heat kettle to 80
 
 ## Index
 
-Every topic has a row here, `general` first and then the other subjects in alphabetical order. The kind is General, or what the subject is, such as Language, Framework or Tool. The topic links to its file.
+Every topic has a row here, `general` first and then the other subjects in alphabetical order. The kind is General, or what the subject is, such as Language, Framework, Tool or Platform. The topic links to its file.
 
 | Subject | Kind | Topic | Description |
 | --- | --- | --- | --- |
@@ -62,3 +62,5 @@ Every topic has a row here, `general` first and then the other subjects in alpha
 | `general` | General | [Docblocks](general/docblocks.md) | Document everything public or exported with a docblock in the format of the language, and say what the signature cannot. |
 | `general` | General | [File layout](general/file-layout.md) | Order imports alphabetically within the groups of the language, and order the contents of a file from constants to private functions. |
 | `general` | General | [Naming](general/naming.md) | Let names and well-scoped functions carry the meaning instead of comments, and avoid abbreviations that are not well known. |
+| `web-apps` | Platform | [Components](web-apps/components.md) | Focus on reusable components instead of custom building every part of a web app. |
+| `web-apps` | Platform | [Theming](web-apps/theming.md) | Take colors from a shared theme, with a light and a dark version and a theme for each type of color blindness. |
