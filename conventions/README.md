@@ -56,3 +56,4 @@ Every topic has a row here, `general` first and then the other subjects in alpha
 | Subject | Kind | Topic | Description |
 | --- | --- | --- | --- |
 | `general` | General | [Design principles](general/design-principles.md) | Focus on DRY and SOLID when coding, with what each principle means. |
+| `general` | General | [Docblocks](general/docblocks.md) | Document public and exported functions with a docblock in the format of the language. |
