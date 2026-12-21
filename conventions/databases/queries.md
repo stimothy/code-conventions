@@ -33,7 +33,7 @@ public class DatabaseCustomerDirectory(ShopContext shop) : ICustomerDirectory
     public async Task<List<Customer>> FindByCityAsync(string city)
     {
         return await shop.Customers
-            .Where(customer => customer.City == city)
+            .Where((Customer customer) => customer.City == city)
             .ToListAsync();
     }
 }
