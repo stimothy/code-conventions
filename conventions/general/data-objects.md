@@ -9,7 +9,7 @@ Represent domain objects and DTOs as typed objects, not as associative arrays. F
 - **Domain object:** an object that represents something the software is about, such as an invoice or a parcel.
 - **DTO (data transfer object):** an object that carries data from one part of a system to another.
 
-In a language without classes, use its own typed equivalent, such as a struct, a record or a typed interface. The equivalents of an associative array in other languages count as one too, such as a dictionary, a map or an untyped object.
+Any typed form that the language offers is fine, such as a class, a typed interface, a struct or a record. The equivalents of an associative array in other languages count as one too, such as a dictionary, a map or an untyped object.
 
 Data from outside, such as JSON, form input and database rows, often arrives as an associative array. Turn it into a typed object as soon as it enters your code.
 
@@ -23,7 +23,7 @@ Good, in PHP:
 /** A package that a customer has handed in for delivery. */
 class Parcel
 {
-    /** Registers a parcel after it has been weighed at the counter. */
+    /** Describes a parcel as it was weighed at the counter. */
     public function __construct(
         /** The person the parcel is delivered to, as written on the package. */
         public string $recipientName,
