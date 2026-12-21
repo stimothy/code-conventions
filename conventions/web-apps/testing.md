@@ -18,7 +18,7 @@ import { render, screen } from "@testing-library/react";
 import { Invoice } from "./invoice";
 import { InvoiceSummary } from "./invoice-summary";
 
-test("an unpaid invoice shows the amount due and can be paid", () => {
+test("an unpaid invoice shows the amount due and can be paid", (): void => {
   const invoice = new Invoice({ totalInCents: 5000 });
 
   render(<InvoiceSummary invoice={invoice} />);
@@ -36,7 +36,7 @@ import { render, screen } from "@testing-library/react";
 import { Invoice } from "./invoice";
 import { InvoiceSummary } from "./invoice-summary";
 
-test("an unpaid invoice shows the amount due", () => {
+test("an unpaid invoice shows the amount due", (): void => {
   const invoice = new Invoice({ totalInCents: 5000 });
 
   render(<InvoiceSummary invoice={invoice} />);
@@ -44,7 +44,7 @@ test("an unpaid invoice shows the amount due", () => {
   expect(screen.getByText("Amount due: $50.00")).toBeVisible();
 });
 
-test("an unpaid invoice can be paid", () => {
+test("an unpaid invoice can be paid", (): void => {
   const invoice = new Invoice({ totalInCents: 5000 });
 
   render(<InvoiceSummary invoice={invoice} />);

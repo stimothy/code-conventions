@@ -12,7 +12,7 @@ Where possible, avoid `mixed`, `auto` and `any` types, and be explicit about the
 
 Their counterparts in other languages count too.
 
-A type need not be written out when the same line already shows it, as in `const total = 5` or `auto invoice = Invoice(...)`. Where the language allows it, write the type out when the line does not show it, as in `const total = calculateTotal(order)`, and always write out the types of parameters, properties and return values.
+A type need not be written out when the same line already shows it, as in `const total = 5` or `auto invoice = Invoice(...)`. Where the language allows it, write the type out when the line does not show it, as in `const total = calculateTotal(order)`, and always write out the types of parameters, properties and return values. That includes small inline functions, as in `(customer: Customer): boolean => customer.isActive`.
 
 An explicit type tells the reader what a variable holds, without searching the code for where its value comes from. With `mixed` and `any`, tools also cannot tell that a value of the wrong type is passed in, so the mistake is easily missed until the code runs. A written type next to a value that already shows it only repeats it.
 

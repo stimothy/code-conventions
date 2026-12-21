@@ -34,7 +34,7 @@ Good, in TypeScript:
 import { Invoice } from "./invoice";
 import { Payment } from "./payment";
 
-test("a payment lowers the amount due on an invoice", () => {
+test("a payment lowers the amount due on an invoice", (): void => {
   const invoice = new Invoice({ totalInCents: 5000 });
   const payment = new Payment({ amountInCents: 2000 });
 
@@ -51,11 +51,11 @@ import { Invoice } from "./invoice";
 import { OverpaymentError } from "./overpayment-error";
 import { Payment } from "./payment";
 
-test("a payment above the amount due is refused", () => {
+test("a payment above the amount due is refused", (): void => {
   const invoice = new Invoice({ totalInCents: 5000 });
   const oversizedPayment = new Payment({ amountInCents: 6000 });
 
-  expect(() => invoice.recordPayment(oversizedPayment)).toThrow(OverpaymentError);
+  expect((): void => invoice.recordPayment(oversizedPayment)).toThrow(OverpaymentError);
 });
 ```
 
@@ -65,7 +65,7 @@ Bad:
 import { Invoice } from "./invoice";
 import { Payment } from "./payment";
 
-test("a payment lowers the amount due on an invoice", () => {
+test("a payment lowers the amount due on an invoice", (): void => {
   const invoice = new Invoice({ totalInCents: 5000 });
   expect(invoice.amountDueInCents()).toBe(5000);
   const payment = new Payment({ amountInCents: 2000 });
@@ -91,7 +91,7 @@ import { Address } from "./address";
 import { Customer } from "./customer";
 import { Invoice } from "./invoice";
 
-test("a customer with an overdue invoice cannot order on credit", () => {
+test("a customer with an overdue invoice cannot order on credit", (): void => {
   const customer: Customer = customerWithOverdueInvoice();
 
   const canOrder: boolean = customer.canOrderOnCredit();
@@ -117,7 +117,7 @@ import { Address } from "./address";
 import { Customer } from "./customer";
 import { Invoice } from "./invoice";
 
-test("a customer with an overdue invoice cannot order on credit", () => {
+test("a customer with an overdue invoice cannot order on credit", (): void => {
   const address = new Address({ street: "1 Main Street", city: "Springfield" });
   const customer = new Customer({ name: "Alex Smith", address });
   const invoice = new Invoice({ totalInCents: 5000 });
@@ -158,9 +158,9 @@ Good, a unit test in TypeScript:
 import { totalDueInCents } from "./total-due";
 import { UnpaidInvoices } from "./unpaid-invoices";
 
-test("the total due adds up all unpaid invoices", async () => {
+test("the total due adds up all unpaid invoices", async (): Promise<void> => {
   const unpaidInvoices: UnpaidInvoices = {
-    amountsInCents: jest.fn(async () => [5000, 2000]),
+    amountsInCents: jest.fn(async (): Promise<number[]> => [5000, 2000]),
   };
 
   const totalDue: number = await totalDueInCents(unpaidInvoices);
@@ -176,7 +176,7 @@ import { Invoice } from "./invoice";
 import { SqlUnpaidInvoices } from "./sql-unpaid-invoices";
 import { testDatabase } from "./test-database";
 
-test("the amount of an unpaid invoice is read from the database", async () => {
+test("the amount of an unpaid invoice is read from the database", async (): Promise<void> => {
   const unpaidInvoices = new SqlUnpaidInvoices(testDatabase);
   const invoice = new Invoice({ totalInCents: 5000 });
   await testDatabase.insertInvoice(invoice);
