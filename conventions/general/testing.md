@@ -1,0 +1,138 @@
+# Testing
+
+How tests are used to write code, how a test is laid out, and which tests to write.
+
+## Work by TDD principles
+
+Work by the principles of test-driven development (TDD): let a test lead each piece of code. Repeat these three steps, a small piece at a time:
+
+1. Write a test for what the code should do next, and see it fail.
+2. Write just enough code to make the test pass.
+3. Refactor, which means improving the code without changing what it does, and keep the tests passing.
+
+A test written first makes you decide what the code should do before you write it. Seeing it fail shows that it can catch the mistake it is meant to catch. Small steps make the cause of a failure easy to find, and passing tests make it safe to improve the code.
+
+## Write tests in the AAA format
+
+Write each test in the arrange, act, assert (AAA) format, with its three parts in this order:
+
+1. **Arrange:** set up what the test needs.
+2. **Act:** run the behavior being tested.
+3. **Assert:** check that the result is what it should be.
+
+Separate the parts with a blank line, and do not mark them with comments.
+
+Only in a test that expects an error may act and assert be one step. Arrange is still separated from it by a blank line.
+
+When every test has the same shape, a reader sees at once what it starts from, what it does and what it expects. That also makes it easier to tell what went wrong when it fails. Blank lines are enough to show the parts, and comments would only repeat the same three words in every test. For an expected error, most test tools run the behavior inside the check, so that they can catch the error.
+
+The examples use the `test` and `expect` functions of the test runner [Jest](https://jestjs.io/). In the bad version, the test asserts before it acts, goes back to arranging after that, and does not separate its parts.
+
+Good, in TypeScript:
+
+```typescript
+import { Invoice } from "./invoice";
+import { Payment } from "./payment";
+
+test("a payment lowers the amount due on an invoice", () => {
+  const invoice = new Invoice({ totalInCents: 5000 });
+  const payment = new Payment({ amountInCents: 2000 });
+
+  invoice.recordPayment(payment);
+
+  expect(invoice.amountDueInCents()).toBe(3000);
+});
+```
+
+Good, in a test that expects an error:
+
+```typescript
+import { Invoice } from "./invoice";
+import { OverpaymentError } from "./overpayment-error";
+import { Payment } from "./payment";
+
+test("a payment above the amount due is refused", () => {
+  const invoice = new Invoice({ totalInCents: 5000 });
+  const oversizedPayment = new Payment({ amountInCents: 6000 });
+
+  expect(() => invoice.recordPayment(oversizedPayment)).toThrow(OverpaymentError);
+});
+```
+
+Bad:
+
+```typescript
+import { Invoice } from "./invoice";
+import { Payment } from "./payment";
+
+test("a payment lowers the amount due on an invoice", () => {
+  const invoice = new Invoice({ totalInCents: 5000 });
+  expect(invoice.amountDueInCents()).toBe(5000);
+  const payment = new Payment({ amountInCents: 2000 });
+  invoice.recordPayment(payment);
+  expect(invoice.amountDueInCents()).toBe(3000);
+});
+```
+
+## Follow the testing pyramid
+
+Choose for each test the kind that fits what it tests, and follow the testing pyramid: more unit tests than integration tests, and more integration tests than end-to-end tests.
+
+- **Unit test:** tests one piece of code, and mocks what it is not explicitly trying to test.
+- **Integration test:** tests the boundaries of the code, such as databases and caches, and does not mock them.
+- **End-to-end test:** tests a full flow.
+
+A unit test is quick to run, and its failure points to one piece of code, so the pyramid has the most of them. A mock cannot show that the code works with the real database, so an integration test uses the real one. An end-to-end test shows that the parts work together, but it is the slowest, and its failure can come from anywhere in the flow.
+
+Where the code has a [port](architecture.md#focus-on-plug-and-play-ports), a mock can plug into it.
+
+In the examples, the unit test is about adding up amounts, so it mocks where they come from. The integration test is about reading them from the database, so it uses a real one: `testDatabase` connects to a database that starts empty.
+
+Good, a unit test in TypeScript:
+
+```typescript
+import { totalDueInCents } from "./total-due";
+import { UnpaidInvoices } from "./unpaid-invoices";
+
+test("the total due adds up all unpaid invoices", async () => {
+  const unpaidInvoices: UnpaidInvoices = {
+    amountsInCents: jest.fn(async () => [5000, 2000]),
+  };
+
+  const totalDue: number = await totalDueInCents(unpaidInvoices);
+
+  expect(totalDue).toBe(7000);
+});
+```
+
+Good, an integration test:
+
+```typescript
+import { Invoice } from "./invoice";
+import { SqlUnpaidInvoices } from "./sql-unpaid-invoices";
+import { testDatabase } from "./test-database";
+
+test("the amount of an unpaid invoice is read from the database", async () => {
+  const unpaidInvoices = new SqlUnpaidInvoices(testDatabase);
+  const invoice = new Invoice({ totalInCents: 5000 });
+  await testDatabase.insertInvoice(invoice);
+
+  const amounts: number[] = await unpaidInvoices.amountsInCents();
+
+  expect(amounts).toEqual([5000]);
+});
+```
+
+## Make every test merit its existence
+
+Write a test only when it merits its existence. Do not create one just to create a test, especially if a test somewhere else already covers what needs to be tested.
+
+A test that adds nothing still has to be run, read and kept up to date. When two tests cover the same thing, one change to the code can mean changing both.
+
+This fits with [TDD](#work-by-tdd-principles): the test that leads the next piece of code checks something the code does not do yet.
+
+## Value quality and weigh the cost of a test
+
+Value the quality of a test: test and assert what should be tested. Focus also on the memory and CPU time that adding the test brings.
+
+A test that does not assert what matters passes even when the code is wrong. The memory and CPU time of a test are spent again every time the tests run, so they add up.
