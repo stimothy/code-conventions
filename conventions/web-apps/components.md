@@ -24,7 +24,7 @@ export interface TextFieldProps {
 }
 
 /** A single-line text field, with its label and hint, for use in any form. */
-export function TextField({ label, name, hint }: TextFieldProps) {
+export function TextField({ label, name, hint }: TextFieldProps): React.ReactElement {
   return (
     <label>
       {label}
@@ -41,7 +41,7 @@ The forms then use it:
 import { TextField } from "./text-field";
 
 /** Collects what is needed to open an account. */
-export function AccountForm() {
+export function AccountForm(): React.ReactElement {
   return (
     <form>
       <TextField label="Full name" name="fullName" hint="Shown on your invoices." />
@@ -51,7 +51,7 @@ export function AccountForm() {
 }
 
 /** Collects where an order is delivered. */
-export function DeliveryForm() {
+export function DeliveryForm(): React.ReactElement {
   return (
     <form>
       <TextField label="City" name="city" hint="Used to plan the delivery." />
@@ -65,7 +65,7 @@ Bad:
 
 ```tsx
 /** Collects what is needed to open an account. */
-export function AccountForm() {
+export function AccountForm(): React.ReactElement {
   return (
     <form>
       <label>
@@ -79,7 +79,7 @@ export function AccountForm() {
 }
 
 /** Collects where an order is delivered. */
-export function DeliveryForm() {
+export function DeliveryForm(): React.ReactElement {
   return (
     <form>
       <label>

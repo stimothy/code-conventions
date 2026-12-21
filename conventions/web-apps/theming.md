@@ -23,9 +23,8 @@ Good:
   color: var(--color-action-text);
 }
 
-.search-button {
-  background-color: var(--color-action);
-  color: var(--color-action-text);
+.help-link {
+  color: var(--color-action);
 }
 ```
 
@@ -37,9 +36,8 @@ Bad:
   color: #ffffff;
 }
 
-.search-button {
-  background-color: #1263b8;
-  color: #fefefe;
+.help-link {
+  color: #1263b8;
 }
 ```
 
