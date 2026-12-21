@@ -11,7 +11,7 @@ createdAt: 2026-12-21T22:07:21Z
 
 ## Impact
 
-Agents that follow [Testing](../../conventions/general/testing.md) can write unit tests with very different amounts of mocking, and can place test files and shared helpers in different places.
+Agents that follow [Testing](../../conventions/general/testing.md) and [Test structure](../../conventions/general/test-structure.md) can write unit tests with very different amounts of mocking, and can place test files and shared helpers in different places.
 
 ## Details
 
