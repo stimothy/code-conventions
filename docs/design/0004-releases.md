@@ -20,6 +20,8 @@ A version has the form `vX.Y.Z` and follows [semantic versioning](https://semver
 | `release:minor` | A new feature | `v1.3.0` |
 | `release:patch` | Everything else | `v1.2.4` |
 
+What each label means for a change to a convention is defined in [CLAUDE.md](../../CLAUDE.md#adding-a-convention).
+
 The first release counts from `v0.0.0`, so a first `release:minor` gives `v0.1.0`. Tags in any other form, such as `v2.0.0-rc.1`, are ignored.
 
 ## From merge to release
