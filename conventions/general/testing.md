@@ -136,7 +136,7 @@ Create shared test helpers for common objects that are used throughout many test
 
 File a shared helper by its topic, such as with the code for products, and not in a grab bag such as `helpers/`, as [Directories](directories.md#organize-directories-by-major-topic) says.
 
-A shared helper saves each test the overhead of creating those objects.
+A shared helper saves each test the overhead of creating common objects.
 
 ## Follow the testing pyramid
 
