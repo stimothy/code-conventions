@@ -54,7 +54,7 @@ archive = new ReportArchive()
 
 ## Respect import boundaries
 
-Draw clear import boundaries between the parts of a project, and have every module and import respect them. A boundary hides something, offers one deliberate way in, and lets imports go only one way.
+Draw clear import boundaries between the parts of a project, and have every module and import respect them. A boundary hides something, offers one deliberate way in, and lets imports go at most one way.
 
 What is hidden behind a boundary can change without changing the code outside it. An import that crosses the boundary ties the two together.
 
@@ -176,4 +176,4 @@ import { InvoiceService } from "../billing/invoice-service";
 
 Check import boundaries automatically where the language or a tool makes it practical.
 
-A bad import is easy to miss in review and easy for a tool to catch. Some languages already refuse some of these imports themselves. Elsewhere it can take an added tool, which is a new dependency, so each project decides for itself whether to add one.
+A bad import is easy to miss in review and easy for a tool to catch. Some languages already refuse some of these imports themselves. Elsewhere it can take an added tool, which is a new dependency.
