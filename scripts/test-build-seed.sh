@@ -70,6 +70,7 @@ check() {
 }
 
 out_has() { grep -F -q -- "$1" "$OUT"; }
+out_lacks() { ! grep -F -q -- "$1" "$OUT"; }
 rc_is() { [ "$RC" -eq "$1" ]; }
 
 # run DIR ARGS...: run the generator copied into DIR.
@@ -78,6 +79,30 @@ run() {
   shift
   (cd "$_dir" && "$SH" scripts/build-seed.sh "$@") </dev/null >"$OUT" 2>&1
   RC=$?
+}
+
+# run_path BIN DIR ARGS...: run the generator copied into DIR with the folder
+# BIN first on PATH.
+run_path() {
+  _bin=$1
+  _dir=$2
+  shift 2
+  (cd "$_dir" && PATH="$_bin:$PATH" "$SH" scripts/build-seed.sh "$@") </dev/null >"$OUT" 2>&1
+  RC=$?
+}
+
+# refused_with DIR TEXT...: run the generator in DIR, and succeed when it
+# fails with exit status 1, its output holds every TEXT and it changed nothing
+# under DIR/seed.
+refused_with() {
+  _dir=$1
+  shift
+  snapshot "$_dir" >"$TMP/refused.before"
+  run "$_dir"
+  snapshot "$_dir" >"$TMP/refused.after"
+  rc_is 1 || return 1
+  cmp -s "$TMP/refused.before" "$TMP/refused.after" || return 1
+  for _t in "$@"; do out_has "$_t" || return 1; done
 }
 
 # fails_with DIR TEXT...: run --check in DIR, and succeed when it fails with
@@ -90,9 +115,12 @@ fails_with() {
   for _t in "$@"; do out_has "$_t" || return 1; done
 }
 
-# snapshot DIR: print the name and checksum of every file under DIR/seed.
+# snapshot DIR: print the name and checksum of every file under DIR/seed, if
+# there is one.
 snapshot() {
-  (cd "$1" && find seed -type f -exec cksum {} \; | sort)
+  if [ -d "$1/seed" ]; then
+    (cd "$1" && find seed -type f -exec cksum {} \; | sort)
+  fi
 }
 
 # fixture: make a new folder with the generator and made-up sources, print
@@ -269,6 +297,42 @@ F=$(fixture)
 check "a missing seed fails the check" \
   fails_with "$F" "seed/rules/code-conventions/general/always.md is missing"
 
+nl='
+'
+F=$(built)
+mkdir "$TMP/victim-dir" && echo keep >"$TMP/victim-dir/precious.txt"
+mkdir -p "$F/seed/rules/q${nl}../rules/zz/victim-dir"
+echo bait >"$F/seed/rules/q${nl}../rules/zz/victim-dir/precious.txt"
+ln -s ../../.. "$F/seed/rules/zz"
+check "a name with a newline and a symbolic link in the seed are refused, and nothing is removed" \
+  refused_with "$F" "seed/rules/zz" "holds a symbolic link or a name with a character"
+check "a file outside the repository that such a name points at survives" test -f "$TMP/victim-dir/precious.txt"
+check "the check refuses them too" fails_with "$F" "holds a symbolic link or a name with a character"
+
+F=$(built)
+echo x >"$F/$RULES/general/always.md${nl}x"
+check "a name with a newline that repeats a rule file's name is refused" \
+  refused_with "$F" "holds a symbolic link or a name with a character"
+check "the rule file it repeats survives" cmp -s "$F/conventions/general/always.md" "$F/$RULES/general/always.md"
+
+F=$(built)
+rm "$F/$RULES/general/always.md"
+ln -s ../../../../conventions/general/always.md "$F/$RULES/general/always.md"
+check "a symbolic link in the seed is refused and named" \
+  refused_with "$F" "build-seed: seed/rules/code-conventions/general/always.md" "holds a symbolic link"
+
+F=$(built)
+mv "$F/seed" "$F/seed.real" && ln -s seed.real "$F/seed"
+check "seed/ as a symbolic link is refused" fails_with "$F" "seed/ or seed/rules/ is a symbolic link"
+
+F=$(built)
+mv "$F/seed/rules" "$F/seed/rules.real" && ln -s rules.real "$F/seed/rules"
+check "seed/rules/ as a symbolic link is refused" fails_with "$F" "seed/ or seed/rules/ is a symbolic link"
+
+F=$(built)
+rm -r "$F/seed/rules" && echo x >"$F/seed/rules"
+check "seed/rules as a file is refused" fails_with "$F" "seed/rules is not a folder"
+
 # --- Faults in the sources ------------------------------------------------------
 
 F=$(built)
@@ -343,9 +407,106 @@ check "a reference link into another subject fails and names the subject" \
   fails_with "$F" "the link to ../web/kind.md goes into the subject web"
 
 F=$(built)
+echo "See [the guide](../README.md)." >>"$F/conventions/general/always.md"
+check "a link after a closed code block is still checked" \
+  fails_with "$F" "conventions/general/always.md:10: the link to ../README.md does not lead to a convention"
+
+F=$(built)
+echo "See [always](/general/always.md)." >>"$F/conventions/web/other.md"
+check "an absolute link fails" fails_with "$F" "the link to /general/always.md is an absolute path"
+
+F=$(built)
+echo "See [kind](../web/kind.md)." >>"$F/conventions/general/scoped.md"
+check "a link from general into another subject fails" \
+  fails_with "$F" "goes into the subject web, which a project can leave out; link only within general"
+check "the message for general does not offer general as another subject" out_lacks "within general or into general"
+
+F=$(built)
+{ printf '%s\n' '---' 'paths:' '  - "**/*.never"' '---' ''; cat "$F/conventions/general/always.md"; } >"$TMP/fm"
+cp "$TMP/fm" "$F/conventions/general/always.md"
+check "a convention with front matter of its own fails" \
+  fails_with "$F" "conventions/general/always.md:1: starts with front matter"
+
+F=$(built)
 rm "$F/seed-sources/overview.md"
-run "$F" --check
-check "a missing pointer rule fails" rc_is 1
+check "a missing pointer rule fails and is named" fails_with "$F" "the pointer rule seed-sources/overview.md is missing"
+
+F=$(built)
+mv "$F/seed-sources/overview.md" "$F/seed-sources/real.md" && ln -s real.md "$F/seed-sources/overview.md"
+check "a pointer rule that is a symbolic link fails" \
+  fails_with "$F" "seed-sources/overview.md is a symbolic link"
+
+F=$(built)
+mv "$F/seed-sources/scopes.txt" "$F/seed-sources/real.txt" && ln -s real.txt "$F/seed-sources/scopes.txt"
+check "a scope list that is a symbolic link fails" fails_with "$F" "seed-sources/scopes.txt is a symbolic link"
+
+F=$(built)
+mv "$F/seed-sources" "$F/real-sources" && ln -s real-sources "$F/seed-sources"
+check "seed-sources/ as a symbolic link fails" fails_with "$F" "seed-sources is a symbolic link"
+
+F=$(built)
+mv "$F/conventions" "$F/real-conventions" && ln -s real-conventions "$F/conventions"
+check "conventions/ as a symbolic link fails" fails_with "$F" "conventions is a symbolic link"
+
+F=$(built)
+mkdir "$TMP/outside" && echo "# Secret notes" >"$TMP/outside/notes.md"
+ln -s "$TMP/outside" "$F/conventions/evil"
+echo "evil/notes.md always" >>"$F/seed-sources/scopes.txt"
+check "a subject folder that is a symbolic link fails, and its text is not copied" \
+  refused_with "$F" "conventions/evil is a symbolic link"
+
+F=$(built)
+ln -s always.md "$F/conventions/general/linked.md"
+echo "general/linked.md always" >>"$F/seed-sources/scopes.txt"
+check "a convention that is a symbolic link fails" fails_with "$F" "conventions/general/linked.md is not a plain file"
+
+F=$(built)
+mkdir "$F/conventions/general/folder.md"
+check "a convention that is a folder fails" fails_with "$F" "conventions/general/folder.md is not a plain file"
+
+F=$(built)
+echo "# Bad" >"$F/conventions/general/bad name.md"
+check "a convention whose name holds a space fails" \
+  fails_with "$F" "conventions/general/bad name.md: its name holds a character other than"
+
+F=$(built)
+rm "$F"/conventions/*/*.md
+check "conventions/ with no convention fails" fails_with "$F" "conventions/ holds no convention"
+
+F=$(built)
+echo "define empty" >>"$F/seed-sources/scopes.txt"
+check "a definition with no glob fails" fails_with "$F" "a definition needs a name and at least one glob"
+
+F=$(built)
+echo "define Bad_Name **/*.x" >>"$F/seed-sources/scopes.txt"
+check "a definition name that is not kebab-case fails" \
+  fails_with "$F" 'the name "Bad_Name" is not in lower-case kebab-case'
+
+F=$(built)
+echo "define source **/*.x" >>"$F/seed-sources/scopes.txt"
+check "a name defined twice fails" fails_with "$F" 'the name "source" is defined twice'
+
+# A failing awk must stop the generator, not let it write rule files with empty
+# front matter. The fake awk fails always, or only for the link check.
+REAL_AWK=$(command -v awk)
+mkdir "$TMP/awk-fails" "$TMP/awk-fails-links"
+printf '#!/bin/sh\necho "awk: broken" >&2\nexit 2\n' >"$TMP/awk-fails/awk"
+printf '#!/bin/sh\ncase "$*" in *src=*) echo "awk: broken" >&2; exit 2 ;; esac\nexec "%s" "$@"\n' \
+  "$REAL_AWK" >"$TMP/awk-fails-links/awk"
+chmod +x "$TMP/awk-fails/awk" "$TMP/awk-fails-links/awk"
+
+awk_fails() {
+  _f=$(built)
+  printf '\nAn edit.\n' >>"$_f/conventions/general/scoped.md"
+  snapshot "$_f" >"$TMP/before"
+  run_path "$1" "$_f"
+  snapshot "$_f" >"$TMP/after"
+  rc_is 1 && out_has "$2" && cmp -s "$TMP/before" "$TMP/after"
+}
+check "a failing awk stops the generator before it writes anything" \
+  awk_fails "$TMP/awk-fails" "awk failed while reading the scope list"
+check "an awk that fails only in the link check stops the generator too" \
+  awk_fails "$TMP/awk-fails-links" "awk failed while reading conventions/"
 
 # --- Usage --------------------------------------------------------------------
 

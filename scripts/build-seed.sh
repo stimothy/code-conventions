@@ -113,7 +113,19 @@ same() {
 [ -d "$CONV" ] || die "conventions/ is missing"
 [ -f "$SCOPES" ] || die "the scope list seed-sources/scopes.txt is missing"
 [ -f "$POINTER_SRC" ] || die "the pointer rule seed-sources/$POINTER is missing"
-[ ! -h "$POINTER_SRC" ] || problem "seed-sources/$POINTER is a symbolic link; it must be a file"
+
+# A source that is a symbolic link could bring in text from outside the
+# repository, so none of them may be one, at any level.
+for f in "$CONV" "$ROOT/seed-sources" "$SCOPES" "$POINTER_SRC"; do
+  if [ -h "$f" ]; then
+    problem "${f#"$ROOT"/} is a symbolic link; it must be a plain file or folder"
+  fi
+done
+for f in "$CONV"/*; do
+  if [ -h "$f" ]; then
+    problem "conventions/${f#"$CONV"/} is a symbolic link; it must be a plain file or folder"
+  fi
+done
 
 # The conventions: every conventions/<subject>/<topic>.md. conventions/README.md
 # is the guide to the conventions, not one of them.
@@ -121,6 +133,9 @@ same() {
 for f in "$CONV"/*/*.md; do
   [ -e "$f" ] || [ -h "$f" ] || continue
   c=${f#"$CONV"/}
+  if [ -h "$CONV/${c%%/*}" ]; then
+    continue
+  fi
   if [ -h "$f" ] || [ ! -f "$f" ]; then
     problem "conventions/$c is not a plain file"
     continue
@@ -143,7 +158,7 @@ sort -o "$TMP/conventions" "$TMP/conventions"
 # convention and glob, "<topic> <glob>", or "<topic> always".
 tr -d '\r' <"$SCOPES" >"$TMP/scopes.txt"
 awk -v known="$TMP/conventions" -v out="$TMP/scopes" '
-function bad(msg) { print "seed-sources/scopes.txt:" NR ": " msg; failed = 1 }
+function bad(msg) { print "seed-sources/scopes.txt:" NR ": " msg }
 function glob_ok(g) { return g ~ /^[A-Za-z0-9._\/*{},-]+$/ }
 BEGIN {
   while ((getline line < known) > 0) conv[line] = 1
@@ -191,7 +206,6 @@ END {
         name = substr(g, 2)
         if (!(name in defined)) {
           print "seed-sources/scopes.txt:" where[i] ": " order[i] " uses @" name ", which is not defined"
-          failed = 1
           continue
         }
         k = split(defined[name], list, " ")
@@ -204,10 +218,10 @@ END {
   while ((getline line < known) > 0)
     if (!(line in seen)) {
       print "conventions/" line " has no line in seed-sources/scopes.txt"
-      failed = 1
     }
-  exit failed
-}' "$TMP/scopes.txt" >>"$ERRORS" || true
+  # The faults are the lines printed; a status other than 0 means awk failed.
+  exit 0
+}' "$TMP/scopes.txt" >>"$ERRORS" || die "awk failed while reading the scope list"
 
 # The links. Every relative link in a convention must lead to a convention, so
 # that it resolves once the conventions are installed without their guide, and
@@ -215,12 +229,11 @@ END {
 # leave out. Links in fenced code blocks and code spans are not links.
 while IFS= read -r c; do
   awk -v src="$c" -v known="$TMP/conventions" '
-function bad(t, msg) { print "conventions/" src ":" FNR ": the link to " t " " msg; failed = 1 }
+function bad(t, msg) { print "conventions/" src ":" FNR ": the link to " t " " msg }
 function check(t,   path, n, parts, sp, stack, i, p, resolved, into) {
   if (t == "" || t ~ /^[A-Za-z][A-Za-z0-9+.-]*:/ || t ~ /^\/\//) return
   path = t
   sub(/#.*/, "", path)
-  sub(/\?.*/, "", path)
   if (path == "") return
   if (path ~ /^\//) { bad(t, "is an absolute path, which would not resolve once installed"); return }
   sp = 1
@@ -245,7 +258,7 @@ function check(t,   path, n, parts, sp, stack, i, p, resolved, into) {
   into = resolved
   sub(/\/.*/, "", into)
   if (into != subject && into != "general")
-    bad(t, "goes into the subject " into ", which a project can leave out; link only within " subject " or into general")
+    bad(t, "goes into the subject " into ", which a project can leave out; link only within " subject (subject == "general" ? "" : " or into general"))
 }
 BEGIN {
   while ((getline line < known) > 0) conv[line] = 1
@@ -256,6 +269,10 @@ BEGIN {
 {
   line = $0
   sub(/\r$/, "", line)
+  if (FNR == 1 && line == "---") {
+    print "conventions/" src ":1: starts with front matter; a convention holds none, because the scope list gives its paths"
+    next
+  }
   if (fence != "") {
     t = line
     sub(/^ ? ? ?/, "", t)
@@ -288,22 +305,12 @@ BEGIN {
       check(substr(rest, 2, j - 2))
       continue
     }
-    t = ""
-    depth = 0
-    for (k = 1; k <= length(rest); k++) {
-      ch = substr(rest, k, 1)
-      if (ch == " " || ch == "\t") break
-      if (ch == "(") depth++
-      else if (ch == ")") {
-        if (depth == 0) break
-        depth--
-      }
-      t = t ch
-    }
+    t = rest
+    sub(/[ \t)].*/, "", t)
     check(t)
   }
 }
-END { exit failed }' "$CONV/$c" >>"$ERRORS" || true
+END { exit 0 }' "$CONV/$c" >>"$ERRORS" || die "awk failed while reading conventions/$c"
 done <"$TMP/conventions"
 
 if [ -s "$ERRORS" ]; then
@@ -348,24 +355,31 @@ cat "$POINTER_SRC" >"$OUT/$FOLDER/$POINTER"
 
 # --- Compare with seed/rules/ ------------------------------------------------
 
-(cd "$OUT" && find . -type f) | sed 's|^\./||' | sort >"$TMP/want"
-: >"$TMP/have"
-: >"$TMP/links"
 if [ -h "$SEED" ] || [ -h "$RULES" ]; then
   die "seed/ or seed/rules/ is a symbolic link; it must be a folder"
 fi
 if [ -e "$RULES" ] && [ ! -d "$RULES" ]; then
   die "seed/rules is not a folder"
 fi
+
+# The names under seed/rules/ are read one per line below, and the files that
+# have no source are removed by those names. A name with a newline could then
+# name another path, and a symbolic link could lead out of the repository, so
+# nothing is compared or removed while either is there.
+: >"$TMP/have"
 if [ -d "$RULES" ]; then
+  (cd "$RULES" && find . \( -type l -o -name '*[!A-Za-z0-9._-]*' \) -print) >"$TMP/unsafe"
+  if [ -s "$TMP/unsafe" ]; then
+    sed -e 's|^\./||' -e "s|^|$PROG: seed/rules/|" "$TMP/unsafe" >&2
+    die "seed/rules/ holds a symbolic link or a name with a character other than letters, digits, '.', '_' and '-'. Nothing was compared or removed. Remove it by hand, then run scripts/build-seed.sh again."
+  fi
   (cd "$RULES" && find . ! -type d) | sed 's|^\./||' | sort >"$TMP/have"
-  (cd "$RULES" && find . -type l) | sed 's|^\./||' | sort >"$TMP/links"
 fi
+(cd "$OUT" && find . -type f) | sed 's|^\./||' | sort >"$TMP/want"
 comm -23 "$TMP/want" "$TMP/have" >"$TMP/missing"
 comm -13 "$TMP/want" "$TMP/have" >"$TMP/stray"
-: >"$TMP/stale"
 comm -12 "$TMP/want" "$TMP/have" | while IFS= read -r p; do
-  if grep -Fqx -- "$p" "$TMP/links" || ! same "$OUT/$p" "$RULES/$p"; then
+  if ! same "$OUT/$p" "$RULES/$p"; then
     say "$p"
   fi
 done >"$TMP/stale"
