@@ -53,7 +53,6 @@ heat kettle to 80
 
 Every topic has a row here, `general` first and then the other subjects in alphabetical order. The kind is General, or what the subject is, such as Language, Framework or Tool. The topic links to its file.
 
-No convention has been added yet. The first one to be added replaces this paragraph.
-
 | Subject | Kind | Topic | Description |
 | --- | --- | --- | --- |
+| `general` | General | [Design principles](general/design-principles.md) | Focus on DRY and SOLID when coding, with what each principle means. |
