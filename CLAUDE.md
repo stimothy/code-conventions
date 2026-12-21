@@ -21,6 +21,7 @@ The project adds its own commands and rules below this line.
 
 - Follow [conventions/README.md](conventions/README.md) for where a convention goes and how it is written.
 - Keep the Commander's meaning. Never invent, widen or fill in a rule the Commander did not state.
+- When the Commander gives no reason for a rule, write the plain one, and tell the Commander that the reason is yours and theirs to change.
 - If it is unclear what a rule means, or whether it is general or specific to a subject, ask the Commander through the Quartermaster. Do not guess.
 - Before writing, search `conventions/` for a convention that overlaps or conflicts with the new one. Extend one that overlaps instead of repeating it, and ask about a conflict.
 - Update the [index](conventions/README.md#index) in the same change.
