@@ -1,0 +1,36 @@
+# The scope list: where each convention loads once it is installed as a
+# Claude Code rule file. scripts/build-seed.sh reads it, and
+# docs/design/0005-rule-files.md explains it.
+#
+# Each line is one of these, with fields separated by spaces:
+#
+#   define <name> <glob>...             names a list of globs once
+#   <subject>/<topic>.md always         loads in every session
+#   <subject>/<topic>.md <glob>...      loads when a matching file is read
+#
+# A glob can be @<name>, which stands for every glob of that definition.
+# Every convention in conventions/ has exactly one line. The pointer rule,
+# seed-sources/overview.md, has none, because it always loads.
+
+# The source files of every language the conventions expect.
+define source-files **/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,vue,svelte,astro,php,py,rb,go,rs,java,kt,kts,groovy,scala,cs,fs,fsx,vb,swift,dart,c,h,cc,cpp,cxx,hh,hpp,hxx,m,mm,zig,hs,clj,ex,exs,erl,ml,lua,pl,r,jl,gd,sh,bash,zsh,ps1,sql}
+
+# Choices made before the file they land in exists.
+general/architecture.md always
+general/design-principles.md always
+general/directories.md always
+general/naming.md always
+general/testing.md always
+
+# How code is written inside a file.
+general/data-objects.md @source-files
+general/docblocks.md @source-files
+general/file-layout.md @source-files
+general/types.md @source-files
+general/test-structure.md @source-files
+databases/queries.md @source-files
+
+# One kind of file.
+web-apps/components.md **/*.{jsx,tsx,vue,svelte,astro} **/*.component.{ts,js,html} **/components/** **/*.html
+web-apps/testing.md **/*.{test,spec}.{js,jsx,ts,tsx,mjs,cjs} **/__tests__/** **/*.{jsx,tsx,vue,svelte,astro} **/*.component.{ts,js,html}
+web-apps/theming.md **/*.{css,scss,sass,less,styl,pcss} **/*.{jsx,tsx,vue,svelte,astro} **/*.component.{ts,html} **/*theme*.* **/theme*/** **/tailwind.config.* **/*.html

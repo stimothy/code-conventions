@@ -1,0 +1,179 @@
+# Architecture
+
+How the parts of a system are put together.
+
+## Focus on plug-and-play ports
+
+Focus on a plug-and-play architecture: use ports where it makes sense, so that what is plugged into them can be replaced if needed.
+
+A port makes sense at the edges: use one for anything outside your own code that could be replaced, such as a database, a payment provider, an outside API or file storage. Code inside the project calls other code in the project directly by default. An interface there is fine where [SOLID](design-principles.md#focus-on-solid) calls for one, but it is not a port.
+
+- **Port:** an interface that your code owns and depends on, and that says what your code needs from something outside it.
+- **Adapter:** a replaceable implementation that plugs into a port, such as one for a particular service.
+
+This is commonly called ports and adapters, or hexagonal architecture. It applies the dependency inversion principle from [Focus on SOLID](design-principles.md#focus-on-solid): the port is the abstraction, and an adapter is a detail behind it.
+
+When something plugged into a port has to be replaced, another adapter takes its place and the code that uses the port stays as it is. Your own code can be changed directly, so a port there would mostly be one more interface to read and maintain.
+
+In the good version, one line chooses the adapter. Replacing `DiskFileStorage` with `CloudFileStorage` there leaves `ReportArchive` unchanged. In the bad version, moving to other storage means changing `ReportArchive` itself.
+
+Good:
+
+```text
+interface FileStorage
+    save(name, content)
+
+class DiskFileStorage implements FileStorage
+    save(name, content)
+        // write the file to the local disk
+
+class CloudFileStorage implements FileStorage
+    save(name, content)
+        // upload the file to the cloud provider
+
+class ReportArchive
+    constructor(storage: FileStorage)
+        this.storage = storage
+
+    add(report)
+        this.storage.save(report.name, report.content)
+
+storage = new DiskFileStorage()
+archive = new ReportArchive(storage)
+```
+
+Bad:
+
+```text
+class ReportArchive
+    add(report)
+        write_to_disk("/reports/" + report.name, report.content)
+
+archive = new ReportArchive()
+```
+
+## Respect import boundaries
+
+Draw clear import boundaries between the parts of a project, and have every module and import respect them. A boundary hides something, offers one deliberate way in, and lets imports go at most one way.
+
+Boundaries apply to topics, such as `billing` and `shipping`, to the layers inside a topic, and to the frontend and the backend. [Directories](directories.md#organize-directories-by-major-topic) says how to organize by topic. The sections below give the rules for each.
+
+What is hidden behind a boundary can change without changing the code outside it. An import that crosses the boundary ties the two together.
+
+## Reach each layer through the one above it
+
+Access the data layer only through the repository layer, and the repository layer only through the service layer. Controllers and actions never import the data layer directly. Lower layers never import higher ones, so a repository never imports a service.
+
+From the highest layer to the lowest:
+
+- **Controllers and actions:** the code that receives a request, passes the work on and answers.
+- **Service layer:** the code that carries out what the software does, such as placing an order, and applies the business rules.
+- **Repository layer:** the code that finds and saves domain objects, and hides how they are stored.
+- **Data layer:** the code that gives direct access to stored data, such as a database connection or the client of an ORM.
+
+[Domain objects](data-objects.md#use-typed-objects-not-associative-arrays) belong to none of these layers, and each of them may import them.
+
+Start-up code that creates the parts and connects them is exempt from these layer rules, and so are tests.
+
+A change to how data is stored then stays behind the repositories, and no code can go around the business rules in a service. A lower layer that imports no higher one can be used and changed without it. Start-up code has to know every part to connect them, and a test has to reach the layer it tests.
+
+A database is outside your own code, so the repository interface is a [port](#focus-on-plug-and-play-ports), and the implementation that uses the database is its adapter. In the good version, `InvoiceRepository` is that port, an interface in the repository layer, and `database-invoice-repository.ts` holds its adapter. In the bad version, the controller goes around both the service and the repository.
+
+Good, in TypeScript:
+
+```typescript
+// invoice-controller.ts
+import { InvoiceService } from "./invoice-service";
+
+// invoice-service.ts
+import { InvoiceRepository } from "./invoice-repository";
+
+// database-invoice-repository.ts
+import { database } from "./database";
+import { InvoiceRepository } from "./invoice-repository";
+```
+
+Bad:
+
+```typescript
+// invoice-controller.ts
+import { database } from "./database";
+```
+
+## Import a topic only through its public way in
+
+Import another topic only through what it deliberately exposes, never its internal files. Expose it by whatever means the language has. This asks for no interface or port per topic.
+
+The internal files can then be changed, moved or removed without breaking other topics.
+
+In the example, `billing` needs the cost of a delivery. The `shipping` topic exposes `delivery_cost`, and the leading underscore of `_zone_rates` is how Python marks a module as internal.
+
+Good, in Python:
+
+```python
+from shipping.delivery_cost import delivery_cost_in_cents
+```
+
+Bad:
+
+```python
+from shipping._zone_rates import RATE_PER_ZONE_IN_CENTS
+```
+
+## Never import topics in a circle
+
+Never let topics import each other in a circle. If `billing` imports `shipping`, `shipping` never imports `billing`. A longer circle counts too, such as `billing` to `shipping` to `customers` and back to `billing`.
+
+Code that several topics need can be a topic of its own, named after what it is about. It does not go in a [grab bag](directories.md#organize-directories-by-major-topic) such as `common/`.
+
+Topics in a circle cannot be understood, tested or changed apart, because each one needs all the others.
+
+## Reach the backend from the frontend through its API
+
+When the frontend and the backend are in the same project, the frontend calls the backend through its API and never imports backend code. That holds for every layer of the backend, and even for an import of just a type.
+
+Plain data types made for sharing are the only thing the two share. A shared type belongs to neither side, and never uses the database's own types. It is a [DTO](data-objects.md#use-typed-objects-not-associative-arrays): it has typed, named properties for the data that passes through the API.
+
+The API is then the one way into the backend, so the code behind it can change without breaking the frontend. Changing a table does not break a screen either, because the backend fills the shared type from whatever the table looks like.
+
+In the good version, `api` is the frontend's own code for calling the API, and `InvoiceSummary` is the only thing it shares with the backend.
+
+Good, in TypeScript, with the shared type in `invoice-summary.ts`:
+
+```typescript
+/** What a customer sees of an invoice in the list of their invoices. */
+export interface InvoiceSummary {
+  /** The number printed on the invoice. */
+  invoiceNumber: string;
+  /** What is left to pay after all payments so far. */
+  amountDueInCents: number;
+}
+```
+
+The frontend then calls the API:
+
+```typescript
+import { InvoiceSummary } from "../invoice-summary";
+import { api } from "./api";
+
+/**
+ * Loads the list of invoices for the signed-in customer.
+ *
+ * @throws {@link ApiError} if the API cannot be reached or refuses the request.
+ */
+export async function loadInvoices(): Promise<InvoiceSummary[]> {
+  return api.get<InvoiceSummary[]>("/invoices");
+}
+```
+
+Bad, in a file of the frontend:
+
+```typescript
+import { InvoiceService } from "../billing/invoice-service";
+```
+
+## Check import boundaries automatically
+
+Check import boundaries automatically where the language or a tool makes it practical.
+
+A bad import is easy to miss in review and easy for a tool to catch. Some languages already refuse some of these imports themselves. Elsewhere it can take an added tool, which is a new dependency.
