@@ -3,7 +3,7 @@ id: "0003"
 title: Pull request checks
 description: "What a pull request passes through before it merges: the Markdown lint and release label checks, CodeRabbit's review and the merge gate, and the script that waits for each of them."
 createdAt: 2026-12-21T05:38:28Z
-updatedAt: 2026-12-21T05:57:32Z
+updatedAt: 2026-12-21T06:08:13Z
 ---
 
 # Pull request checks
@@ -17,9 +17,9 @@ A ruleset on `master` makes GitHub refuse the merge until both required checks h
 - `Markdown lint` checks the formatting of the Markdown files. [Markdown linting](0002-markdown-linting.md) describes it.
 - `release-label` checks that the pull request has exactly one release label, which decides the version of the release that its merge creates. [Releases](0004-releases.md) describes the labels and what happens after the merge.
 
-The [release label workflow](../../.github/workflows/release-label.yml) runs when a pull request is opened, reopened or pushed to, and when a label is added or removed. It always succeeds for a pull request that Dependabot opened, whoever triggered the run. It is an ordinary check with read-only access that checks out no code, so it works in the same way for a pull request from a fork.
+The [release label workflow](../../.github/workflows/release-label.yml) runs when a pull request is opened, reopened or pushed to, and when a label is added or removed. It always succeeds for a pull request that a bot opened, such as Dependabot. It checks out no code and needs no access to the repository, so it works in the same way for a pull request from a fork.
 
-One commit can have several runs of this check, such as one from the opening and one from the label. GitHub counts the newest run of a workflow for a required check. Each run reads the labels from GitHub at the moment it runs, not from the event that started it, so the newest run always judges the current labels. The runs do not cancel each other, because a cancelled run that happened to be the newest would block the merge.
+Each run judges the labels as they were when it was triggered, and a newer run cancels an older one. After a label changes, wait for the new run. Re-running an old one judges the old labels again.
 
 ## CodeRabbit
 

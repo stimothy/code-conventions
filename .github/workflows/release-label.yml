@@ -1,37 +1,40 @@
 name: Release label
 
-# The labels are read when the job runs, and never from the event. No run cancels another: the
-# newest run on a commit is the one GitHub counts, and it must always finish.
 on:
   pull_request:
     types: [opened, reopened, synchronize, labeled, unlabeled]
 
 permissions: {}
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
 jobs:
   release-label:
     name: release-label
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    permissions:
-      pull-requests: read
     steps:
-      # No checkout: nothing from the pull request's branch is needed here.
-      - name: Check for exactly one release label
+      - name: Require exactly one release label
         env:
-          GH_TOKEN: ${{ github.token }}
-          PR: ${{ github.event.pull_request.number }}
+          LABELS_JSON: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+          AUTHOR_TYPE: ${{ github.event.pull_request.user.type }}
+          AUTHOR_LOGIN: ${{ github.event.pull_request.user.login }}
         run: |
-          # shellcheck disable=SC2016  # The $ names are jq variables, not shell ones.
-          facts=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq '
-            [.labels[].name | select(IN("release:major", "release:minor", "release:patch"))] as $labels
-            | "\(.user.login) \($labels | length) \($labels | join(", "))"')
-          read -r author count labels <<<"$facts"
-          if [ "$author" = "dependabot[bot]" ]; then
-            echo "Dependabot opened this pull request. It needs no release label and creates no release."
-          elif [ "$count" = "1" ]; then
-            echo "The release label is $labels."
-          else
-            echo "::error::This pull request has ${labels:-no release label}. The maintainer sets exactly one of release:major (breaking), release:minor (feature) or release:patch (everything else), with: gh pr edit $PR --add-label <label> (or --remove-label <label>)"
+          set -euo pipefail
+
+          if [ "$AUTHOR_TYPE" = "Bot" ]; then
+            echo "PR author $AUTHOR_LOGIN is a bot: exempt from the release label requirement."
+            exit 0
+          fi
+
+          found="$(jq -r '.[] | select(. == "release:major" or . == "release:minor" or . == "release:patch")' <<<"$LABELS_JSON")"
+          count="$(grep -c . <<<"$found" || true)"
+
+          if [ "$count" -ne 1 ]; then
+            echo "::error::This PR has $count release labels; it needs exactly one of release:major (breaking change), release:minor (new feature) or release:patch (fix or small change)."
             exit 1
           fi
+
+          echo "Release label OK: ${found#release:} bump."

@@ -1,31 +1,95 @@
 name: Release
 
+# Direct pushes to master are blocked by a ruleset, so every push to master is
+# a squash-merged PR. This workflow looks that PR up from the pushed commit.
 on:
   push:
     branches: [master]
 
-# One run at a time. By default GitHub keeps only the newest waiting run and cancels the others;
-# "queue: max" keeps up to 100 of them waiting.
+permissions: {}
+
 concurrency:
   group: release
-  queue: max
-
-permissions: {}
+  cancel-in-progress: false
 
 jobs:
   release:
-    name: Release
+    name: release
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: write
       pull-requests: read
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - name: Release the merged pull request
+      - name: Create release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: scripts/release.sh "$GITHUB_SHA"
+          GH_REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+
+          pr=""
+          for attempt in 1 2 3 4 5; do
+            pr="$(gh api "repos/$GH_REPO/commits/$SHA/pulls" \
+              --jq '[.[] | select(.merged_at != null and .base.ref == "master")] | first // empty')"
+            if [ -n "$pr" ]; then break; fi
+            if [ "$attempt" -lt 5 ]; then
+              echo "No merged PR for $SHA yet (attempt $attempt); retrying in 10s."
+              sleep 10
+            fi
+          done
+
+          if [ -z "$pr" ]; then
+            echo "::warning::No merged PR found for $SHA; no release created."
+            exit 0
+          fi
+
+          LABELS_JSON="$(jq '[.labels[].name]' <<<"$pr")"
+          AUTHOR_TYPE="$(jq -r '.user.type' <<<"$pr")"
+          PR_NUMBER="$(jq -r '.number' <<<"$pr")"
+          PR_TITLE="$(jq -r '.title' <<<"$pr")"
+
+          labels="$(jq -r '.[]' <<<"$LABELS_JSON")"
+          if grep -qx 'release:major' <<<"$labels"; then bump="major"
+          elif grep -qx 'release:minor' <<<"$labels"; then bump="minor"
+          elif grep -qx 'release:patch' <<<"$labels"; then bump="patch"
+          else bump=""
+          fi
+
+          if [ -z "$bump" ]; then
+            if [ "$AUTHOR_TYPE" = "Bot" ]; then
+              echo "bot PR, no release"
+            else
+              echo "::warning::PR #$PR_NUMBER was merged without a release label; no release created."
+            fi
+            exit 0
+          fi
+
+          # Kept apart from the filter, so that a failed lookup is not read as "no tags".
+          tags="$(gh api --paginate "repos/$GH_REPO/tags" --jq '.[].name')"
+          latest="$(grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' <<<"$tags" | sort -V | tail -n1 || true)"
+          latest="${latest:-v0.0.0}"
+
+          IFS=. read -r major minor patch <<<"${latest#v}"
+          case "$bump" in
+            major) major=$((major + 1)); minor=0; patch=0 ;;
+            minor) minor=$((minor + 1)); patch=0 ;;
+            patch) patch=$((patch + 1)) ;;
+          esac
+          next="v$major.$minor.$patch"
+
+          if gh api "repos/$GH_REPO/git/ref/tags/$next" >/dev/null 2>&1; then
+            echo "::error::Tag $next already exists; refusing to overwrite."
+            exit 1
+          fi
+
+          gh release create "$next" --target "$SHA" --title "$next" --generate-notes
+
+          {
+            echo "## Released $next"
+            echo
+            echo "- Previous version: \`$latest\`"
+            echo "- Bump: \`$bump\`"
+            echo "- PR: #$PR_NUMBER ($PR_TITLE)"
+          } >> "$GITHUB_STEP_SUMMARY"
