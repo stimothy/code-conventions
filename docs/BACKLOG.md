@@ -21,3 +21,11 @@ An item's priority reflects how important it is and how much it affects the proj
 
 | ID | Area | Gap | Priority | Found By | Created At |
 | --- | --- | --- | --- | --- | --- |
+| [G0001](backlog/G0001-layers-and-boundaries-in-architecture.md) | Conventions | Architecture leaves open where layers sit, how far the boundary rules reach, and what the frontend and the backend may share. | C3 | Proofmaster | 2026-12-21T22:07:21Z |
+| [G0002](backlog/G0002-mocks-coverage-and-test-files-in-testing.md) | Conventions | Testing leaves open what a unit test mocks, whether the 80% coverage mark is enforced, and where test files live. | C3 | Proofmaster | 2026-12-21T22:07:21Z |
+| [G0003](backlog/G0003-checking-outside-data-and-the-limits-of-types.md) | Conventions | Data objects does not say whether outside data is checked when it becomes a typed object, and Types leaves two cases open. | C3 | Proofmaster | 2026-12-21T22:07:21Z |
+| [G0004](backlog/G0004-kinds-of-members-and-import-order-in-file-layout.md) | Conventions | File layout has no place for several kinds of members, and does not say what imports are sorted by. | C3 | Proofmaster | 2026-12-21T22:07:21Z |
+| [G0005](backlog/G0005-web-app-conventions-limited-to-component-frameworks.md) | Conventions | The web-app conventions open by limiting themselves to React, Angular and similar frameworks, which the Commander's words do not. | C3 | Proofmaster | 2026-12-21T22:07:21Z |
+| [G0006](backlog/G0006-open-cases-in-database-queries.md) | Conventions | Queries leaves open whether an ORM is preferred over another structured layer with bound values, how a raw query handles parts that cannot be bound, and whether it covers databases that are not SQL. | C4 | Proofmaster | 2026-12-21T22:07:21Z |
+| [G0007](backlog/G0007-no-rule-for-a-convention-against-a-framework.md) | Conventions | No rule settles a convention against what a framework or tool imposes. | C3 | Proofmaster | 2026-12-21T22:07:21Z |
+| [G0008](backlog/G0008-topics-with-no-convention.md) | Conventions | Four topics that a shared set of code conventions normally covers have no convention: error handling, secrets and configuration, formatting and linting, and naming style with file names. | C3 | Proofmaster | 2026-12-21T22:07:21Z |
