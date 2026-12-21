@@ -11,4 +11,4 @@ A study sets out a request, what exists today, the approach, the split into smal
 
 | ID | Title | Description | Created At | Updated At |
 | --- | --- | --- | --- | --- |
-| [S0001](S0001-install-conventions-as-rule-files.md) | Install the conventions as rule files | How one command could put the conventions into a project's .claude/rules/ as Claude Code rule files, some loaded always and some by path, generated from conventions/ into a seed/ folder and kept up to date by re-running it. | 2026-12-21T21:58:59Z | 2026-12-21T22:16:56Z |
+| [S0001](S0001-install-conventions-as-rule-files.md) | Install the conventions as rule files | How one command will put the conventions into a project's .claude/rules/ as Claude Code rule files, some loaded always and some by path, generated from conventions/ into a committed seed/ folder and kept up to date by re-running it. | 2026-12-21T21:58:59Z | 2026-12-21T22:21:31Z |
