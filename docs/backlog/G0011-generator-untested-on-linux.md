@@ -1,0 +1,22 @@
+---
+id: "G0011"
+area: Installer
+summary: The generator and its test have run only on macOS, under its `sh` and under `dash`, with the macOS `awk` and `find`. They are not tested on Linux or with other builds of `awk`.
+priority: C3
+foundBy: Assayer
+createdAt: 2026-12-21T23:46:43Z
+---
+
+# Generator untested on Linux
+
+## Impact
+
+A person who runs `scripts/build-seed.sh` on Linux, and any CI job that the Commander adds under Q0005, uses `awk`, `find` and a shell that the generator has never run with. A difference between builds could make the check fail wrongly, or pass when it should not.
+
+## Details
+
+The Forgemaster and the three reviews ran the generator and its 80 test cases on macOS only, under `sh`, which is bash in POSIX mode there, and under `dash`. The script is written for POSIX `sh` and standard tools, and `shellcheck` reports nothing, but no reviewer could run it with `mawk`, `gawk` or BusyBox, or with GNU `find`, because none is installed on the machine. One fault this could hide is an `awk` that rejects one of the programs: the generator now stops with an error in that case, which was shown with a fake `awk`, not with a real one.
+
+## Proposed fix
+
+Run `sh scripts/test-build-seed.sh` on a Linux machine, under `dash` and with at least `mawk` and `gawk`. A CI job on a GitHub runner would do it on every pull request, which is the Commander's to decide under Q0005.

@@ -16,6 +16,7 @@ An item's priority reflects how important it is and how much it affects the proj
 
 | ID | Area | Defect | Priority | Found By | Created At |
 | --- | --- | --- | --- | --- | --- |
+| [B0001](backlog/B0001-nested-code-fence-not-seen-by-the-link-check.md) | Installer | The link check of the generator may not see a code fence that is indented more than three spaces inside a list item, and would then check the links inside the code. It is not tested. | C4 | Proofmaster | 2026-12-21T23:46:43Z |
 
 ## Gaps
 
@@ -31,3 +32,4 @@ An item's priority reflects how important it is and how much it affects the proj
 | [G0008](backlog/G0008-topics-with-no-convention.md) | Conventions | Four topics that a shared set of code conventions normally covers have no convention: error handling, secrets and configuration, formatting and linting, and naming style with file names. | C3 | Proofmaster | 2026-12-21T22:07:21Z |
 | [G0009](backlog/G0009-frontend-test-example-uses-a-backend-domain-object.md) | Conventions | The example in the web-app testing convention renders a frontend component with the `Invoice` domain object of the backend examples, under the name Architecture uses for a shared DTO. | C4 | Assayer | 2026-12-21T22:18:32Z |
 | [G0010](backlog/G0010-subjects-that-depend-on-each-other.md) | Conventions | Nothing tells a project which subjects of the conventions depend on each other, so a project can leave out a subject whose rules apply to it. | C4 | Proofmaster | 2026-12-21T22:18:32Z |
+| [G0011](backlog/G0011-generator-untested-on-linux.md) | Installer | The generator and its test have run only on macOS, under its `sh` and under `dash`, with the macOS `awk` and `find`. They are not tested on Linux or with other builds of `awk`. | C3 | Assayer | 2026-12-21T23:46:43Z |
