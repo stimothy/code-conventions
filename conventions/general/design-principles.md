@@ -35,7 +35,7 @@ Focus on the five SOLID principles when coding:
 - **Open/closed:** a module or class is open for extension but closed for modification, so new behavior can be added without changing its existing code.
 - **Liskov substitution:** an object of a subtype can stand in wherever its base type is expected, and the program stays correct.
 - **Interface segregation:** no code is forced to depend on methods it does not use, so several small interfaces are better than one large one.
-- **Dependency inversion:** high-level code and low-level details both depend on abstractions, and the abstractions do not depend on the details.
+- **Dependency inversion:** high-level code and low-level details both depend on abstractions, and the abstractions do not depend on the details. Inside the project, code still calls other code directly by default, as [Architecture](architecture.md#focus-on-plug-and-play-ports) says.
 
 Code that follows these principles is easier to understand, test and change, because a change in one part is less likely to break another.
 

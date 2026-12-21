@@ -56,9 +56,9 @@ archive = new ReportArchive()
 
 Draw clear import boundaries between the parts of a project, and have every module and import respect them. A boundary hides something, offers one deliberate way in, and lets imports go at most one way.
 
-What is hidden behind a boundary can change without changing the code outside it. An import that crosses the boundary ties the two together.
-
 Boundaries apply to topics, such as `billing` and `shipping`, to the layers inside a topic, and to the frontend and the backend. [Directories](directories.md#organize-directories-by-major-topic) says how to organize by topic. The sections below give the rules for each.
+
+What is hidden behind a boundary can change without changing the code outside it. An import that crosses the boundary ties the two together.
 
 ## Reach each layer through the one above it
 
@@ -77,7 +77,7 @@ Start-up code that creates the parts and connects them is exempt from these laye
 
 A change to how data is stored then stays behind the repositories, and no code can go around the business rules in a service. A lower layer that imports no higher one can be used and changed without it. Start-up code has to know every part to connect them, and a test has to reach the layer it tests.
 
-A database is outside your own code, so a repository fits behind a [port](#focus-on-plug-and-play-ports). In the good version, `InvoiceRepository` is that port, an interface in the repository layer, and `database-invoice-repository.ts` holds its adapter. In the bad version, the controller goes around both the service and the repository.
+A database is outside your own code, so the repository interface is a [port](#focus-on-plug-and-play-ports), and the implementation that uses the database is its adapter. In the good version, `InvoiceRepository` is that port, an interface in the repository layer, and `database-invoice-repository.ts` holds its adapter. In the bad version, the controller goes around both the service and the repository.
 
 Good, in TypeScript:
 
@@ -124,9 +124,9 @@ from shipping._zone_rates import RATE_PER_ZONE_IN_CENTS
 
 Never let topics import each other in a circle. If `billing` imports `shipping`, `shipping` never imports `billing`. A longer circle counts too, such as `billing` to `shipping` to `customers` and back to `billing`.
 
-Topics in a circle cannot be understood, tested or changed apart, because each one needs all the others.
-
 Code that several topics need can be a topic of its own, named after what it is about. It does not go in a [grab bag](directories.md#organize-directories-by-major-topic) such as `common/`.
+
+Topics in a circle cannot be understood, tested or changed apart, because each one needs all the others.
 
 ## Reach the backend from the frontend through its API
 

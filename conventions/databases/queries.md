@@ -13,9 +13,9 @@ Focus on querying a database through an ORM, an entity framework or another stru
 
 A raw query is fine when the structured way cannot do it well, such as for a complex report. Always bind its values, and never paste them into the SQL text.
 
-A structured layer handles the values in every query in the same way, so that each query does not have to get it right by itself. A value that is pasted into the SQL text becomes part of the query. When it comes from user input, that input can change what the query does, which is called SQL injection. Even a harmless value, such as a name with an apostrophe, can break the query.
-
 A database is outside your own code, so the structured layer belongs in the adapter behind a [port](../general/architecture.md#focus-on-plug-and-play-ports). If the layer returns rows as associative arrays, the adapter turns them into [typed objects](../general/data-objects.md#use-typed-objects-not-associative-arrays).
+
+A structured layer handles the values in every query in the same way, so that each query does not have to get it right by itself. A value that is pasted into the SQL text becomes part of the query. When it comes from user input, that input can change what the query does, which is called SQL injection. Even a harmless value, such as a name with an apostrophe, can break the query.
 
 The examples are in C# with Entity Framework Core, and `ShopContext` is the project's `DbContext`. In the good version, Entity Framework writes the SQL and passes `city` as a parameter. In the bad version, a raw query does what Entity Framework can do well, and `city` becomes part of the SQL text, so a user who types `' OR '1'='1` as the city gets every customer.
 

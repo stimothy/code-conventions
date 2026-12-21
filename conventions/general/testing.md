@@ -134,21 +134,21 @@ test("a customer with an overdue invoice cannot order on credit", (): void => {
 
 Create shared test helpers for common objects that are used throughout many tests, such as a product with a name and a price.
 
-A shared helper saves each test the overhead of creating those objects.
-
 File a shared helper by its topic, such as with the code for products, and not in a grab bag such as `helpers/`, as [Directories](directories.md#organize-directories-by-major-topic) says.
+
+A shared helper saves each test the overhead of creating common objects.
 
 ## Follow the testing pyramid
 
 Choose for each test the kind that fits what it tests, and follow the testing pyramid: more unit tests than integration tests, and more integration tests than end-to-end tests.
 
 - **Unit test:** tests one piece of code, and mocks what it is not explicitly trying to test.
-- **Integration test:** tests the boundaries of the code, such as databases and caches, and does not mock them.
+- **Integration test:** tests the [edges](architecture.md#focus-on-plug-and-play-ports) of the code, such as databases and caches, and does not mock them.
 - **End-to-end test:** tests a full flow.
 
-A unit test is quick to run, and its failure points to one piece of code, so the pyramid has the most of them. A mock cannot show that the code works with the real database, so an integration test uses the real one. An end-to-end test shows that the parts work together, but it is the slowest, and its failure can come from anywhere in the flow.
-
 Where the code has a [port](architecture.md#focus-on-plug-and-play-ports), a mock can plug into it.
+
+A unit test is quick to run, and its failure points to one piece of code, so the pyramid has the most of them. A mock cannot show that the code works with the real database, so an integration test uses the real one. An end-to-end test shows that the parts work together, but it is the slowest, and its failure can come from anywhere in the flow.
 
 In the examples, the unit test is about adding up amounts, so it mocks where they come from. The integration test is about reading them from the database, so it uses a real one: `testDatabase` connects to a database that starts empty.
 
@@ -215,9 +215,9 @@ Never decide alone to weaken or skip a check. If you think it is needed, present
 
 Weakening a check includes loosening what a test asserts, turning off a lint rule, and lowering the [coverage mark](#focus-on-80-code-coverage) or leaving code out of the count to meet it.
 
-The checks are there to keep the quality in the code. A check that is weakened to let a failure through leaves the problem in place and no longer catches the next one.
-
 Changing a test because the code should now do something else is not getting past a failure. The changed test then leads the code, as in [TDD](#work-by-tdd-principles).
+
+The checks are there to keep the quality in the code. A check that is weakened to let a failure through leaves the problem in place and no longer catches the next one.
 
 In the examples, a test fails because `reduce` throws an error for an empty list when it has no starting value. The good version gives it one in the code. The bad version skips the test.
 
