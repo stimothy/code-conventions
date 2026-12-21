@@ -48,13 +48,14 @@ Good, in a test that expects an error:
 
 ```typescript
 import { Invoice } from "./invoice";
+import { OverpaymentError } from "./overpayment-error";
 import { Payment } from "./payment";
 
 test("a payment above the amount due is refused", () => {
   const invoice = new Invoice({ totalInCents: 5000 });
   const oversizedPayment = new Payment({ amountInCents: 6000 });
 
-  expect(() => invoice.recordPayment(oversizedPayment)).toThrow();
+  expect(() => invoice.recordPayment(oversizedPayment)).toThrow(OverpaymentError);
 });
 ```
 
