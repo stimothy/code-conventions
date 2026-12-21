@@ -63,4 +63,4 @@ Every topic has a row here, `general` first and then the other subjects in alpha
 | `general` | General | [File layout](general/file-layout.md) | Order imports alphabetically within the groups of the language, and order the contents of a file from constants to private functions. |
 | `general` | General | [Naming](general/naming.md) | Let names and well-scoped functions carry the meaning instead of comments, and avoid abbreviations that are not well known. |
 | `web-apps` | Platform | [Components](web-apps/components.md) | Focus on reusable components instead of custom building every part of a web app. |
-| `web-apps` | Platform | [Theming](web-apps/theming.md) | Take colors from a shared theme, and support color blindness and a light and a dark theme. |
+| `web-apps` | Platform | [Theming](web-apps/theming.md) | Take colors from a shared theme, with a light and a dark version and a theme for each type of color blindness. |
