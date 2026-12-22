@@ -17,6 +17,7 @@ define source-files **/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,vue,svelte,astro,php,py,
 
 # Choices made before the file they land in exists.
 general/architecture.md always
+general/configuration.md always
 general/design-principles.md always
 general/directories.md always
 general/formatting-and-linting.md always

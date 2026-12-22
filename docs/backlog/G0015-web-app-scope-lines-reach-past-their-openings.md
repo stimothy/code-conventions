@@ -21,6 +21,8 @@ A scope never reaches further than the convention's opening sentences say the co
 - Web-app Testing holds for tests that render the DOM, and its line names `**/*.{test,spec}.{js,jsx,ts,tsx,mjs,cjs}` and `**/__tests__/**`, which also match the tests of a backend written in JavaScript or TypeScript.
 - The same line names the component files themselves, such as `**/*.{jsx,tsx,vue,svelte,astro}`, which are not tests.
 
+The same line also reaches too short: it names no `mts` or `cts` ending, so a test such as `invoice.test.mts` does not load web-app Testing by its name. The review of the change that set the suffix `.test` found it.
+
 Rule files names the second of these among its known misses. What is wanted is either a line that stays within its opening, or a recorded decision that these names are accepted as they are.
 
 ## Proposed fix
