@@ -3,7 +3,7 @@ id: "S0001"
 title: Install the conventions as rule files
 description: "How one command will put the conventions into a project's .claude/rules/ as Claude Code rule files, some loaded always and some by path, generated from conventions/ into a committed seed/ folder and kept up to date by re-running it."
 createdAt: 2026-12-21T21:58:59Z
-updatedAt: 2026-12-21T22:29:33Z
+updatedAt: 2026-12-22T06:11:21Z
 ---
 
 # Install the conventions as rule files
@@ -108,7 +108,7 @@ Option B is decided ([D0032](../decisions/2026-12-21.md#d0032-generate-the-rule-
 
 Option A was set aside because nothing but a reviewer's eye keeps two hand-written copies of 48,000 characters equal. Option D has nothing to drift and stays the alternative if the second copy proves a burden. Option C would change the form of a convention, which D0012 set as plain Markdown, and would repeat the shared list of source files in several conventions. The War Table's own kept-up-to-date rule does carry its `paths` at the source, so "like the War Table" does not point to option B alone: in the War Table a seed is written once, while the files in this `seed/` are kept up to date.
 
-The installer runs the generator's check in its clone and refuses to install from a stale seed, so a stale seed never reaches a project. That refusal acts only after the release, so without a CI job a stale seed can merge and be released as a version that never installs, which the next version repairs. Until the Commander settles [Q0005](../questions/Q0005-checks-for-the-generator-and-the-installer.md), the guard before the merge is a written step in `CLAUDE.md`, like the Markdown linter's: run `scripts/build-seed.sh --check` after the last rebase onto `master` and before a pull request that touches `conventions/`, the scope list, the generator or `seed/` is marked ready, also on a branch that predates the seed. It is the Forgemaster's step when building and the Quartermaster's when rebasing. It is not a required check, which only the Commander can make it.
+The installer runs the generator's check in its clone and refuses to install from a stale seed, so a stale seed never reaches a project. That refusal acts only after the release, so without a CI job a stale seed can merge and be released as a version that never installs, which the next version repairs. The Commander decided in [D0041](../decisions/2026-12-22.md#d0041-checks-for-the-generator-and-the-installer) that the required `Markdown lint` job also runs the generator's check, which change 5 adds. Until that change merges, the guard before the merge is a written step in `CLAUDE.md`, like the Markdown linter's: run `scripts/build-seed.sh --check` after the last rebase onto `master` and before a pull request that touches `conventions/`, the scope list, the generator or `seed/` is marked ready, also on a branch that predates the seed. It is the Forgemaster's step when building and the Quartermaster's when rebasing. It is not a required check, which only the Commander can make it.
 
 Under option B, a rule that loads always gets no front matter at all, so its seed file is identical to its convention. A scoped rule gets only `paths`. Provenance, such as the version, lives in the record and not in the rule, so that nothing extra reaches Claude's context.
 
@@ -207,7 +207,7 @@ The installer is a trimmed copy of the War Table's script, taken from a named Wa
 - **Generated files on GitHub.** `seed/rules/**` is marked as generated in `.gitattributes`, so that GitHub collapses the second copy of a convention in a diff.
 - **The installer's end-to-end test**, `scripts/test-installer.sh`, runs the installer against throwaway Git repositories, as `scripts/test-war-table.sh` does, with `HOME` set to a folder of its own. It covers a first install, a second run that changes nothing, an update, an edited file, a file a newer version drops, leaving a subject out and bringing it back, the announcement of a new subject in a run and in `--dry-run`, a `without` line for a subject the clone does not have, the refusal of `--without` or `--with` for a subject the clone does not have, of `--without general` and of the same subject given to both, a stale seed, an invalid record, the other refusals, the symbolic links, `--dry-run`, and a project that also has the War Table installed. It runs under `sh` and under `dash`.
 - **Both need only Git and a POSIX shell**, so they add no dependency, and both can run locally after any change to a convention, the scope list, the generator, the installer or the guide.
-- **In CI**, whether a workflow job runs them is the Commander's to decide, which [Q0005](../questions/Q0005-checks-for-the-generator-and-the-installer.md) asks. Until it is settled, the written step in [Source of truth](#source-of-truth) stands before the merge, and the installer's refusal of a stale seed stands behind it.
+- **In CI**, by [D0041](../decisions/2026-12-22.md#d0041-checks-for-the-generator-and-the-installer), a job that is not required runs the generator's check and test and the installer's test on every pull request, a `shellcheck` job runs beside it, and the required `Markdown lint` job also runs the generator's check, so that a stale seed cannot merge. Until change 5 adds them, the written step in [Source of truth](#source-of-truth) stands before the merge, and the installer's refusal of a stale seed stands behind it.
 
 ### Documentation and process
 
@@ -231,13 +231,13 @@ The changes come in this order. Each one carries the docs it makes untrue.
 2. **Generate the rule files.** Adds the scope list from the table in [Scope](#scope), `scripts/build-seed.sh` with its `--check` mode, the generated `seed/rules/code-conventions/`, the pointer rule, `.gitattributes`, and the design doc for the rule files with its known misses. In `CLAUDE.md` it adds the steps of "Adding a convention", the written step before a pull request is marked ready, the label rule of D0035, and the rewording of the sentence on the project's checks, and it adds the regeneration step to `CONTRIBUTING.md`. Until the installer exists, a person can already copy the generated files by hand. Title `feat: generate Claude Code rule files from the conventions`, label `release:minor`.
 3. **Add the installer.** Adds `bin/code-conventions` with install, update, `--dry-run` and the record, the guide `seed/code-conventions/README.md`, `scripts/test-installer.sh`, the design doc for the installer, and the install section of `README.md`. It updates [Architecture](../design/0001-architecture.md) and `conventions/README.md`. Title `feat: add the installer for the conventions`, label `release:minor`.
 4. **Let a project leave a subject out.** Adds `--without` and `--with`, the `without` lines of the record, the deletion of a left-out subject, the announcement of a new subject, the handling of unknown subjects, and their tests, guide text and design doc text. Title `feat: let a project leave a subject out of the installed conventions`, label `release:minor`.
-5. **Check the seed and test the installer in CI.** Adds what the Commander chooses in [Q0005](../questions/Q0005-checks-for-the-generator-and-the-installer.md), pinned by full commit SHAs with least-privilege permissions, and updates [Pull request checks](../design/0003-pull-request-checks.md), [Architecture](../design/0001-architecture.md), the sentence on the project's checks and the written step in `CLAUDE.md`. It waits for that answer. Title `ci: check the seed and test the installer`, label `release:patch`.
+5. **Check the seed and test the installer in CI.** Adds what [D0041](../decisions/2026-12-22.md#d0041-checks-for-the-generator-and-the-installer) decided, a job that is not required for the generator's check and test and the installer's test, a `shellcheck` job, and the generator's check inside the required `Markdown lint` job, pinned by full commit SHAs with least-privilege permissions, and updates [Pull request checks](../design/0003-pull-request-checks.md), [Architecture](../design/0001-architecture.md), the sentence on the project's checks and the written step in `CLAUDE.md`. Title `ci: check the seed and test the installer`, label `release:patch`.
 
 Change 1 must come first, because the scope list of change 2 names the new topic. Change 2 comes next, because the installer copies what it generates, and change 3 follows it. Changes 4 and 5 touch different files apart from one paragraph of Architecture, so they can be built at the same time once change 3 has merged, and the second of them rebases over the first. Whichever change of the series merges last also deletes this study and its index row.
 
 ## Questions
 
-Only Q0005 is open, and it is logged as its own file. The other questions this study raised are settled, and each names its decision.
+Every question this study raised is settled, and each names its decision.
 
 ### Source of truth for the rule files
 
@@ -269,14 +269,7 @@ Settled by [D0036](../decisions/2026-12-21.md#d0036-installer-details).
 
 ### Checks for the generator and the installer
 
-Logged as [Q0005](../questions/Q0005-checks-for-the-generator-and-the-installer.md).
-
-- **Area:** Checks.
-- **Question:** Does a new workflow job run the generator's check and the installer's test on every pull request, is it required, and does `shellcheck` run too?
-- **Why it is needed:** Change 5 adds what is chosen, and the project's checks are the Commander's to decide. The answer also decides what stops a stale seed before a merge: without a CI job only the written step stands there, and a stale seed that merges is released as a version that never installs.
-- **Options:** A, no job, leaves the check and the test to local runs and review, with the installer's refusal of a stale seed as the only mechanical guard. B, a job that is not required and a `shellcheck` job, as in the War Table, reports a failure without GitHub blocking the merge, though by the project's procedure a failure around code the change touched still stops it. C, a required job, keeps a stale seed or a broken installer from merging, at the price of one more check to wait for. D, the seed check inside the required `Markdown lint` job, keeps a stale seed from merging without a new job, but changes a required check and leaves the installer's test and `shellcheck` to A or B. `shellcheck` is preinstalled on GitHub's Ubuntu runners but is a new tool in the checks.
-- **Suggested:** B together with D.
-- **Suggested rank and priority:** R1, P3.
+Settled by [D0041](../decisions/2026-12-22.md#d0041-checks-for-the-generator-and-the-installer).
 
 ### Release label of a scope change
 

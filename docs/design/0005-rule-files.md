@@ -3,7 +3,7 @@ id: "0005"
 title: Rule files
 description: "How the conventions become Claude Code rule files in a committed seed/: the scope list and where each convention loads, the generator and its check, and what keeps the seed current."
 createdAt: 2026-12-21T22:41:14Z
-updatedAt: 2026-12-22T03:33:32Z
+updatedAt: 2026-12-22T06:11:21Z
 ---
 
 # Rule files
@@ -128,6 +128,6 @@ On a computer where Git converts line endings, such as Windows with `core.autocr
 
 ## Keeping the seed current
 
-No workflow runs the generator's check yet. Whether one should, and whether it is required, is the Commander's to decide in the open question Q0005. Until then, the guard before a merge is a written step in [CLAUDE.md](../../CLAUDE.md#git-and-pull-requests), like the Markdown linter's: `scripts/build-seed.sh --check` runs after the last rebase onto `master` and before a pull request that touches `conventions/`, `seed-sources/`, `scripts/build-seed.sh` or `seed/` is marked ready, also on a branch that predates the seed. It is the Forgemaster's step when building and the Quartermaster's when rebasing. It is not a required check.
+No workflow runs the generator's check yet. The Commander decided in [D0041](../decisions/2026-12-22.md#d0041-checks-for-the-generator-and-the-installer) that the required `Markdown lint` job will run it, and that a job that is not required will run the generator's test. Until that change merges, the guard before a merge is a written step in [CLAUDE.md](../../CLAUDE.md#git-and-pull-requests), like the Markdown linter's: `scripts/build-seed.sh --check` runs after the last rebase onto `master` and before a pull request that touches `conventions/`, `seed-sources/`, `scripts/build-seed.sh` or `seed/` is marked ready, also on a branch that predates the seed. It is the Forgemaster's step when building and the Quartermaster's when rebasing. It is not a required check.
 
 A stale seed that slips past that step merges and is released. The [installer](0006-installer.md#a-stale-seed-is-refused) runs the check in its clone and refuses to install from a stale seed, so that such a version never reaches a project, and the next version repairs it with a `fix:` and `release:patch`. Two branches that both change a convention can conflict in `seed/`. Such a conflict is resolved by running the generator, never by editing the seed by hand.
