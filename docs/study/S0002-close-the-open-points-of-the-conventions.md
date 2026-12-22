@@ -45,7 +45,7 @@ Since the study was first written, these questions it raised have been settled:
 - **A part that cannot be bound.** The check against a fixed list of allowed values holds for every part of a query that cannot be bound, in a structured layer too, because answer 6 has no limit to raw queries ([D0046](../decisions/2026-12-22.md#d0046-readings-of-the-conventions-by-the-quartermaster)).
 - **The reason for blank lines.** The reason Test structure gives for blank lines is reworded to fit answer 9, and nothing more is asked ([D0046](../decisions/2026-12-22.md#d0046-readings-of-the-conventions-by-the-quartermaster)).
 - **The reach of the decided answers.** Five points on how far the answers reach are settled by the Quartermaster with a Proofmaster's attack ([D0047](../decisions/2026-12-22.md#d0047-reach-of-the-decided-answers)). A project sets its formatter and linter up to order imports as File layout says. A framework imposes the layout of files when it requires it or documents it as its default. A template rendered on the server takes only shared data types from its controller. Web-app Testing holds for every test that renders the DOM. A mapping the project declares is the check of a database row. Three of them differ from the suggestions, as [Reach of the decided answers](#reach-of-the-decided-answers) says.
-- **The key decisions.** The twelve key decisions are settled by the Quartermaster with a fresh Proofmaster's attack, in four groups: the boundaries in Architecture ([D0051](../decisions/2026-12-22.md#d0051-boundaries-in-architecture)), mocks, the coverage check and where tests live ([D0052](../decisions/2026-12-22.md#d0052-mocks-the-coverage-check-and-where-tests-live)), types in JSDoc and turning the type checker off ([D0053](../decisions/2026-12-22.md#d0053-types-in-jsdoc-and-turning-the-type-checker-off)), and the structured ways and the databases that Queries covers ([D0054](../decisions/2026-12-22.md#d0054-structured-ways-rank-equally-and-queries-covers-every-database)). Several differ from the suggestions, as [Key decisions](#key-decisions) says. Six points they leave open are the Commander's, logged as [Q0012](../questions/Q0012-points-the-key-decisions-leave-to-the-commander.md), and four gaps they leave open are logged as [G0016](../backlog/G0016-no-way-in-for-a-topic-where-a-language-can-neither-hide-nor-re-export.md) to [G0019](../backlog/G0019-size-of-the-always-loaded-rules-is-kept-by-hand.md).
+- **The key decisions.** The twelve key decisions are settled by the Quartermaster with a fresh Proofmaster's attack, in four groups: the boundaries in Architecture ([D0051](../decisions/2026-12-22.md#d0051-boundaries-in-architecture)), mocks, the coverage check and where tests live ([D0052](../decisions/2026-12-22.md#d0052-mocks-the-coverage-check-and-where-tests-live)), types in JSDoc and turning the type checker off ([D0053](../decisions/2026-12-22.md#d0053-types-in-jsdoc-and-turning-the-type-checker-off)), and the structured ways and the databases that Queries covers ([D0054](../decisions/2026-12-22.md#d0054-structured-ways-rank-equally-and-queries-covers-every-database)). Several differ from the suggestions, as [Key decisions](#key-decisions) says. Six points they left open were the Commander's, logged as Q0012 and answered in [D0060](../decisions/2026-12-22.md#d0060-six-points-the-key-decisions-left-open), and four gaps they leave open are logged as [G0016](../backlog/G0016-no-way-in-for-a-topic-where-a-language-can-neither-hide-nor-re-export.md) to [G0019](../backlog/G0019-size-of-the-always-loaded-rules-is-kept-by-hand.md).
 
 The questions still open are logged, as [Questions](#questions) shows.
 
@@ -162,7 +162,7 @@ Point 27, G0010, is a gap in the tools: before the first language subject is add
 
 ### Drafts for the Commander to edit
 
-The three drafts are written in the form the guide sets, with their examples. Each keeps to its answer. `[Writer's reason]` marks a reason the Commander did not give, which is the agents' and the Commander's to change. `[Writer's reading]` marks a sentence that follows from the answer but is not in its words. `[Open …]` marks a place that needs a rule the answer does not state, listed under [Rules the drafts need](#rules-the-drafts-need). The markers are removed when the Commander has answered.
+The three drafts are written in the form the guide sets, with their examples. Each keeps to its answer. `[Writer's reason]` marks a reason the Commander did not give, which is the agents' and the Commander's to change. `[Writer's reading]` marks a sentence that follows from the answer but is not in its words. `[Open …]` marks a place that needs a rule the answer does not state, listed under [Rules the drafts need](#rules-the-drafts-need). The Commander has answered in [D0059](../decisions/2026-12-22.md#d0059-rules-of-the-three-drafts), and changes 8, 10 and 11 remove the markers as they write the drafts in.
 
 #### Error handling
 
@@ -491,7 +491,7 @@ The decided answers that need no draft are written in by their changes as follow
 
 ## Changes
 
-The work is split into 20 changes, numbered so that the records can name them. Changes 18 to 20 were added when D0047 was recorded, and the others keep their numbers. Each one carries the index row, the scope line, the regenerated `seed/`, the design doc and the backlog edits it makes necessary. The Quartermaster records the decisions each change writes in, as the documentation rules say. The change that closes the last point of a backlog item deletes its file and its row in `docs/BACKLOG.md`. No change is `release:major`, because D0044 gives a breaking change `release:minor` until version 1.0, and the pull request of each breaking change says that it is breaking.
+The work is split into 21 changes, numbered so that the records can name them. Changes 18 to 20 were added when D0047 was recorded and change 21 when D0060 was, and the others keep their numbers. Each one carries the index row, the scope line, the regenerated `seed/`, the design doc and the backlog edits it makes necessary. The Quartermaster records the decisions each change writes in, as the documentation rules say. The change that closes the last point of a backlog item deletes its file and its row in `docs/BACKLOG.md`. No change is `release:major`, because D0044 gives a breaking change `release:minor` until version 1.0, and the pull request of each breaking change says that it is breaking.
 
 ### Merged
 
@@ -513,28 +513,30 @@ The work is split into 20 changes, numbered so that the records can name them. C
 - **19. Set the tools up to order imports as File layout says.** The section on imports in `general/file-layout.md` and a sentence in `general/formatting-and-linting.md` (D0047). Breaking, as its review found: a project whose formatter can sort imports but has that turned off must now set it up. Title `feat: set up the formatter and the linter to order imports as File layout says`, label `release:minor`.
 - **20. Hand a template rendered on the server only shared data types.** The section of `general/architecture.md` on reaching the backend through its API and its examples, by D0047 and the reading of D0046 that screen code is frontend wherever it runs. Breaking. Title `feat: hand a template rendered on the server only shared data types`, label `release:minor`.
 
-### Waiting for the Commander
+### Ready to build
 
-These changes wait for the Commander's edit of a draft and the rules in [Q0011](../questions/Q0011-rules-the-three-drafts-need.md).
+The Commander answered Q0011 in [D0059](../decisions/2026-12-22.md#d0059-rules-of-the-three-drafts) and accepted each rule the Quartermaster suggested, and confirmed the drafts as they are written, the sentences marked as the writer's reading or the writer's reason included. Changes 8, 10 and 11 write the drafts in with those rules and remove the markers. Change 21 comes from [D0060](../decisions/2026-12-22.md#d0060-six-points-the-key-decisions-left-open).
 
-- **8. Add the error-handling convention.** New `general/error-handling.md` with its index row and a `@source-files` line, answer 1. It waits for the Commander's edit of the draft and for E1 to E5. Title `feat: add the error-handling convention`, label `release:minor`.
-- **10. Give every kind of member a place in a file.** `general/file-layout.md`, answer 8, with the import groups. It waits for the Commander's edit of the draft and for F1 to F7. Change 19, which also touched File layout's section on imports, has merged. Breaking. Closes G0004. Title `feat: give every kind of member a place in a file`, label `release:minor`.
-- **11. Add the configuration convention.** New `general/configuration.md` with its index row and an `always` line, answer 2. It waits for the Commander's edit of the draft and for S1 to S5. It links to Data objects, where change 9 wrote the check into "Use typed objects, not associative arrays" without a section of its own, so the link keeps that anchor. Changes 5 and 6 have merged, so the last of changes 8 and 11 to merge closes G0008. Title `feat: add the configuration convention`, label `release:minor`.
+- **8. Add the error-handling convention.** New `general/error-handling.md` with its index row and a `@source-files` line, answer 1, with E1 to E5. Title `feat: add the error-handling convention`, label `release:minor`.
+- **10. Give every kind of member a place in a file.** `general/file-layout.md`, answer 8, with the import groups and F1 to F7. Change 19, which also touched File layout's section on imports, has merged. Breaking. Closes G0004. Title `feat: give every kind of member a place in a file`, label `release:minor`.
+- **11. Add the configuration convention.** New `general/configuration.md` with its index row and an `always` line, answer 2, with S1 to S5. It links to Data objects, where change 9 wrote the check into "Use typed objects, not associative arrays" without a section of its own, so the link keeps that anchor. Changes 5 and 6 have merged, so the last of changes 8 and 11 to merge closes G0008. Title `feat: add the configuration convention`, label `release:minor`.
+- **21. Set the coverage mark for each tool and the suffix of test files.** `general/testing.md` and `general/directories.md`, by K2 and K3 of D0060: where a project has more than one coverage tool, each tool's count meets the mark, and where no custom is settled a test file in TypeScript or JavaScript takes the suffix `.test`. Breaking. Title `feat: hold each coverage tool to the mark and name test files with .test`, label `release:minor`.
 
 Whichever change of the series merges last also deletes this study and its index row.
 
 ### Order and building side by side
 
-Changes on the same convention file are built one after the other. Three changes have not merged: changes 8, 10 and 11, which wait for Q0011. No two of them share a convention file.
+Changes on the same convention file are built one after the other. Four changes have not merged: changes 8, 10, 11 and 21. No two of them share a convention file.
 
-The diagram shows the changes that have not merged. None waits for another, so each can be built at the same time as the rest, once what it waits for is answered.
+The diagram shows the changes that have not merged. None waits for another, so each can be built at the same time as the rest.
 
 ```mermaid
 flowchart LR
-    subgraph waiting["Waiting for Q0011"]
+    subgraph ready["Ready to build"]
         c8["8 error handling"]
         c10["10 kinds of members"]
         c11["11 configuration"]
+        c21["21 coverage tools and test suffix"]
     end
 ```
 
@@ -548,11 +550,11 @@ Several files are shared by changes that are otherwise apart. They are handled l
 
 ## Questions
 
-Every question this study raised is now either settled or logged. A logged question links its file, which holds its final rank and priority, and the study's own text on each is kept as it was raised. The Commander's answers are recorded in [D0044](../decisions/2026-12-22.md#d0044-breaking-changes-before-the-first-major-version) and [D0045](../decisions/2026-12-22.md#d0045-web-app-scope-linter-setup-and-file-names), and the Quartermaster's in [D0046](../decisions/2026-12-22.md#d0046-readings-of-the-conventions-by-the-quartermaster), [D0047](../decisions/2026-12-22.md#d0047-reach-of-the-decided-answers) and D0051 to D0054. Two questions are still open, both in the Commander's queue: the rules the three drafts need, [Q0011](../questions/Q0011-rules-the-three-drafts-need.md), and the points the key decisions leave to the Commander, [Q0012](../questions/Q0012-points-the-key-decisions-leave-to-the-commander.md).
+Every question this study raised is now either settled or logged. A logged question links its file, which holds its final rank and priority, and the study's own text on each is kept as it was raised. The Commander's answers are recorded in [D0044](../decisions/2026-12-22.md#d0044-breaking-changes-before-the-first-major-version) and [D0045](../decisions/2026-12-22.md#d0045-web-app-scope-linter-setup-and-file-names), and the Quartermaster's in [D0046](../decisions/2026-12-22.md#d0046-readings-of-the-conventions-by-the-quartermaster), [D0047](../decisions/2026-12-22.md#d0047-reach-of-the-decided-answers) and D0051 to D0054. The last two questions, both from the Commander's queue, are answered: the rules the three drafts need, Q0011, in [D0059](../decisions/2026-12-22.md#d0059-rules-of-the-three-drafts), and the points the key decisions left to the Commander, Q0012, in [D0060](../decisions/2026-12-22.md#d0060-six-points-the-key-decisions-left-open).
 
 ### Key decisions
 
-The twelve key decisions fell into four groups by topic, each logged as a question with rank R3 and priority P4. The study suggested for each point the answer nearest to what the Commander had said or shown in the examples, and where nothing pointed either way, the one that adds least. The Quartermaster settled each group with that suggestion as a fresh Proofmaster's attack changed it, and the two agreed in the first round each time. Where the decision differs from the suggestion, the paragraph says so and why. Each decision is the Commander's to change, and the six points that the attacks found to be direction or taste are logged for the Commander as [Q0012](../questions/Q0012-points-the-key-decisions-leave-to-the-commander.md), with rank R1 and priority P4. No change waits for them.
+The twelve key decisions fell into four groups by topic, each logged as a question with rank R3 and priority P4. The study suggested for each point the answer nearest to what the Commander had said or shown in the examples, and where nothing pointed either way, the one that adds least. The Quartermaster settled each group with that suggestion as a fresh Proofmaster's attack changed it, and the two agreed in the first round each time. Where the decision differs from the suggestion, the paragraph says so and why. Each decision is the Commander's to change, and the six points that the attacks found to be direction or taste were logged for the Commander as Q0012, with rank R1 and priority P4, and are answered in [D0060](../decisions/2026-12-22.md#d0060-six-points-the-key-decisions-left-open), which adds change 21.
 
 #### Architecture
 
@@ -645,7 +647,7 @@ What "imposes" means goes into change 7, and tests of screens into change 18.
 3. **Checking database rows.** Answer 7 checks outside data when it is converted, and Data objects names "database rows" as outside data. Must rows from the project's own database be checked too, and does an ORM's mapping count as the check? The example in Queries returns entities without a check. Settled in [D0047](../decisions/2026-12-22.md#d0047-reach-of-the-decided-answers): rows are outside data, a mapping the project declares, through which the data access layer builds the typed object, is the check, also for a raw query, and a row handed over untyped or typed only by a cast or a generic is checked by its adapter. Change 9 writes it in.
 4. **Components and the shared theme beyond component frameworks.** The Quartermaster's reading for G0005 holds the web-app conventions for every web app. The Commander's words in D0020 limit two of them: "In languages such as React and Angular, we should focus on reusable components" and "we should create theming in similar libraries". Only light and dark themes and color blindness are stated "when building webapps", and the DOM rendering of D0023 has no limit. D0020 also records the reading that "in similar libraries" means React, Angular and similar frameworks. Do components and the shared theme hold for every web app, or only the other rules? Answered in [D0045](../decisions/2026-12-22.md#d0045-web-app-scope-linter-setup-and-file-names): components and the shared theme stay limited to component frameworks, and the light, dark and color-blind themes hold for every web app. Change 13 writes it in.
 5. **Server-rendered templates and the API.** Architecture says that the frontend "calls the backend through its API and never imports backend code", the reading says that screen code is frontend wherever it runs, and the reading of G0005 brings server-rendered apps in. In Laravel, Rails, Django or ASP.NET MVC a controller hands a template its data, often ORM models, with no API call. Does the rule on the frontend and the backend hold for such templates, and does answer 5 exempt them because the framework imposes that structure? Settled in [D0047](../decisions/2026-12-22.md#d0047-reach-of-the-decided-answers): such a template is frontend, calls no backend code, uses only the data its controller or action hands it, as shared data types and never ORM entities, and holds no query and no business rule. The controller or action is backend, and answer 5 does not exempt the template, because a framework's habits other than the layout of files count as imposed only where the framework requires them. Change 20 writes it in.
-6. **Types before constants.** Answer 8 puts "types after imports, then module-level values", so types come before constants. The Commander's words in D0018 say "constants should be at the top of the file". Answer 8 is the later word, but the two differ. Is it confirmed that types come first? Now F1 in [Q0011](../questions/Q0011-rules-the-three-drafts-need.md).
+6. **Types before constants.** Answer 8 puts "types after imports, then module-level values", so types come before constants. The Commander's words in D0018 say "constants should be at the top of the file". Answer 8 is the later word, but the two differ. Is it confirmed that types come first? Answered as F1 in [D0059](../decisions/2026-12-22.md#d0059-rules-of-the-three-drafts): constants come first and types after them, as D0018 says.
 7. **A blank line inside a part against the reason for blank lines.** Answer 9 allows a blank line inside a part. The option the Commander chose in D0022 gave as its reason that blank lines between the parts keep the structure visible, and Test structure says "Blank lines are enough to show the parts". The change rewords the agents' reason. Should anything keep the parts visible, or does the reason simply change? Settled in [D0046](../decisions/2026-12-22.md#d0046-readings-of-the-conventions-by-the-quartermaster): the reason is reworded to fit answer 9, and nothing more is asked.
 
 ### Open points of the answers
@@ -654,38 +656,37 @@ These points were left open by answers that are otherwise decided, and were rais
 
 - **A part that cannot be bound in a structured layer.** Answer 6 is about raw queries, but a structured layer that takes a column name as text, such as an ORM's dynamic order by, has the same opening. Does the check against allowed values hold for every query or only for raw ones? Settled in [D0046](../decisions/2026-12-22.md#d0046-readings-of-the-conventions-by-the-quartermaster): it holds for every query.
 - **What "imposes" means.** Answer 5 lets a framework win "where it imposes a structure". Laravel offers a layout by kind as its default but lets a project change it, and Rails relies on its layout to load code. Does a default that can be changed count as imposed? Settled in [D0047](../decisions/2026-12-22.md#d0047-reach-of-the-decided-answers): a framework imposes a structure when it requires it or when it is the framework's documented default layout of files and folders and their names, and another documented habit only where the framework requires it. Change 7 writes it in.
-- **Import groups.** G0004 also asks which groups apply in a language that has none of its own, such as TypeScript. The reading on module paths does not answer it. The example in web-app Testing already puts packages before the project's own files, in two groups. Now F7 in [Q0011](../questions/Q0011-rules-the-three-drafts-need.md).
+- **Import groups.** G0004 also asks which groups apply in a language that has none of its own, such as TypeScript. The reading on module paths does not answer it. The example in web-app Testing already puts packages before the project's own files, in two groups. Answered as F7 in [D0059](../decisions/2026-12-22.md#d0059-rules-of-the-three-drafts): two groups, packages first and then the project's own files.
 - **Naming custom.** Answer 4 follows each language's customary style, but some languages have no settled custom for file names. TypeScript projects use both `invoice-service.ts` and `InvoiceService.ts`, and React projects often name a component file in PascalCase, while every example here, including the React component `text-field.tsx`, uses kebab-case. Where the custom is not settled, what holds, and do the examples change? Answered in [D0045](../decisions/2026-12-22.md#d0045-web-app-scope-linter-setup-and-file-names): such file names are kebab-case, so the examples stay as they are. Change 5 writes it in.
 
 ### Rules the drafts need
 
-Each point marks a place in a draft where the answer does not state a rule. They block changes 8, 10 and 11. They are logged together as [Q0011](../questions/Q0011-rules-the-three-drafts-need.md), with rank R1 and priority P3, in the Commander's queue with the Quartermaster's suggested fill-ins. The drafts keep their markers until the Commander answers.
+Each point marked a place in a draft where the answer did not state a rule. They were logged together as Q0011, with rank R1 and priority P3, and the Commander accepted the rule the Quartermaster suggested for each in [D0059](../decisions/2026-12-22.md#d0059-rules-of-the-three-drafts).
 
 **Error handling (change 8):**
 
-- **E1.** What counts as a failure? May an expected outcome, such as no invoice with that number or a declined card, be a normal return value, such as `null`, an empty result or a result object, or must it be an error? Is the writer's reading confirmed that a special value such as `null`, `-1` or `false` never reports a failure?
-- **E2.** What counts as acting on an error? The draft names answering the user and trying again as examples. Is wrapping an error in another one that adds context, such as an adapter that turns a provider's error into the error of its port, acting on it?
-- **E3.** Is logging an error and carrying on a way of swallowing it? May code log an error and pass it on, which can log one failure many times?
-- **E4.** Does a project define error types of its own? The draft says nothing and its examples use them. This needs an answer only if the Commander wants a rule.
-- **E5.** In a language that has both exceptions and an error type, such as Swift or Kotlin, which one reports a failure?
+- **E1.** An expected outcome, such as no invoice with that number, may be a normal return value. A failure is an error, never a special value such as `-1`.
+- **E2.** Wrapping an error in another one that adds context counts as acting on it.
+- **E3.** Logging an error and carrying on counts as swallowing it.
+- **E4.** The convention states no rule on a project's own error types.
+- **E5.** Where a language has both exceptions and an error type, its custom decides.
 
 **Secrets and configuration (change 11):**
 
-- **S1.** Where is a secret kept instead, such as in the environment, a secret manager or a local file that Git ignores, and how does code get it?
-- **S2.** May the repository hold a template that names the settings without their values, such as `.env.example`, and made-up secrets for tests?
-- **S3.** What happens when a secret was committed: must it be replaced?
-- **S4.** How does the rest of the code get the typed object: passed in by the start-up code that connects the parts, as Architecture describes, or imported from the one place?
-- **S5.** May settings that are not secret be committed, such as a file per environment?
+- **S1.** A secret is kept in the environment, in a secret manager or in a local file that Git ignores.
+- **S2.** A template that names the settings without their values, such as `.env.example`, and made-up secrets for tests may be committed.
+- **S3.** A secret that was committed is replaced, because the history keeps it.
+- **S4.** The typed configuration object is passed in by the start-up code and not imported.
+- **S5.** Settings that are not secret may be committed.
 
 **File layout (change 10):**
 
-- **F1.** Types come before constants, which differs from the Commander's words in D0018, as Conflict 6 asks. The Quartermaster suggests constants first and then types, as D0018 says.
-- **F2.** Where do module-level variables go: before, after or among the constants?
-- **F3.** Where do static methods go: with the other statics before the constructor, or first among the functions of their visibility?
-- **F4.** Where does each class go when a file holds several, and where do classes go among a module's functions?
-- **F5.** Where does a type declared inside a class go?
-- **F6.** Which kinds count as types: interfaces, type aliases, enums? An enum in TypeScript is also a value.
-- **F7.** Which import groups apply in a language that has none of its own, such as TypeScript? This is the open point on import groups above. The Quartermaster suggests packages first and then the project's own files, as the examples show. By D0047 the project's formatter and linter are then set up to those groups too, which change 19 asks in general terms.
+- **F1.** Constants come first and types after them, as the Commander's words in D0018 say. Answer 8 as the Quartermaster worded it had put types first.
+- **F2.** Module-level variables follow the constants.
+- **F3.** Static methods come first among the functions of their visibility.
+- **F4 and F5.** Several classes in one file, and a type declared inside a class, are left to the custom of the language.
+- **F6.** Interfaces, type aliases and enums count as types.
+- **F7.** Imports go in two groups, packages first and then the project's own files, as the examples show. By D0047 the project's formatter and linter are then set up to those groups too.
 
 ### Release labels
 
@@ -697,7 +698,7 @@ The question on release labels is answered in [D0044](../decisions/2026-12-22.md
 
 - **Breaking changes in minor versions.** By D0044, eleven changes of the series break compliant projects under a minor version number, ten of them already merged, and change 17, also merged, may break a project that pastes values into a query that is not SQL. A project that updates from one minor version to the next can become non-compliant, so the release notes and the Quartermaster's report have to say which changes break.
 - **Rules that load always cost more context.** The new topics and additions were estimated to add 2,000 tokens to the 5,200 that loaded in every session when the study was first written. They come to roughly 8,400 with the changes merged so far, and change 11 adds more. The figure in Rule files is kept by hand ([G0019](../backlog/G0019-size-of-the-always-loaded-rules-is-kept-by-hand.md)).
-- **Suggestions become conventions.** The twelve key decisions are settled by the chain of command in D0051 to D0054, so agents' choices go into the Commander's conventions. A later answer from the Commander that differs, such as on the six points of [Q0012](../questions/Q0012-points-the-key-decisions-leave-to-the-commander.md), costs another change, which may be a breaking one.
+- **Suggestions become conventions.** The twelve key decisions are settled by the chain of command in D0051 to D0054, so agents' choices go into the Commander's conventions. A later answer from the Commander that differs costs another change, which may be a breaking one, as change 21 is after [D0060](../decisions/2026-12-22.md#d0060-six-points-the-key-decisions-left-open).
 - **Shared files conflict.** The index, the scope list, the rule files design doc, the backlog and the ledger are touched by many changes. A conflict in `seed/` is resolved by running the generator, and the others by keeping every row.
 - **Entry files in TypeScript.** The entry file per topic that D0051 asks of TypeScript and JavaScript can slow tests and bundles and make circular imports easy. A test that imports a topic's entry file loads everything the file re-exports, which costs the memory and CPU time that D0023 asks tests to mind. D0051 asks no entry file of PHP, where classes load by namespace and none is customary, and leaves such languages open as [G0016](../backlog/G0016-no-way-in-for-a-topic-where-a-language-can-neither-hide-nor-re-export.md).
 - **Coverage as a check.** Older projects below 80% fail until they catch up, which the Commander accepted in D0027.
