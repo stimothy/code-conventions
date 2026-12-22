@@ -4,28 +4,36 @@
 #
 # Usage:
 #   scripts/build-seed.sh           write seed/rules/ from the sources
-#   scripts/build-seed.sh --check   check that seed/rules/ is current, and write nothing
+#   scripts/build-seed.sh --check   check the sources, seed/rules/ and the
+#                                   guide, and write nothing
 #   scripts/build-seed.sh --help    print this help
 #
 # The sources are the conventions, conventions/<subject>/<topic>.md, the scope
 # list seed-sources/scopes.txt and the pointer rule seed-sources/overview.md.
 # Each convention becomes seed/rules/code-conventions/<subject>/<topic>.md:
-# its text unchanged, with `paths` front matter in front only when the scope
-# list gives it globs. The pointer rule is copied to
-# seed/rules/code-conventions/overview.md unchanged. Everything else under
-# seed/rules/ is removed, except that when anything there is a symbolic link
-# or has a name with a character other than letters, digits, '.', '_' and
-# '-', nothing is compared or removed and the run stops.
-# docs/design/0005-rule-files.md describes the files, the scope list and the
-# checks.
+# its text with Unix line endings, with `paths` front matter in front only
+# when the scope list gives it globs. The pointer rule is copied to
+# seed/rules/code-conventions/overview.md the same way. Everything else under
+# seed/rules/ is removed, except that when anything there is a symbolic link,
+# is neither a file nor a folder, or has a name with a character other than
+# letters, digits, '.', '_' and '-', nothing is compared or removed and the
+# run stops. docs/design/0005-rule-files.md describes the files, the scope
+# list and the checks.
 #
 # Both modes first check the sources and stop, writing nothing, when the scope
-# list misses a convention, names no convention or holds a bad glob, or when a
-# link in a convention would not resolve once installed or goes into a
-# subject other than its own and general. --check then fails when seed/rules/
-# differs from what would be written, including a stray file there. Carriage
-# returns are ignored in every comparison, so that a checkout in which Git
-# converts line endings is not seen as stale.
+# list misses a convention, names no convention or holds a bad glob, when a
+# subject's name would be refused by the installer, when two shipped paths
+# differ only in letter case, when a convention or the pointer rule holds a
+# carriage return that does not end a line, or when a link in a convention
+# would not resolve once installed or goes into a subject other than its own
+# and general. Both also stop when the guide seed/code-conventions/README.md,
+# which the installer copies too, is not a plain file in a real folder or
+# holds a carriage return. --check then fails when seed/rules/ differs from
+# what would be written, byte for byte, including a stray file there and a
+# carriage return, which the installer refuses. A carriage return that ends a
+# line of a convention or the pointer rule is removed, so that a checkout in
+# which Git converts the sources' line endings writes the same seed. The scope
+# list is read with all its carriage returns removed.
 #
 # It needs only a POSIX shell and standard tools.
 #
@@ -59,7 +67,8 @@ Usage:
 Writes the Claude Code rule files in seed/rules/ from conventions/, the scope
 list seed-sources/scopes.txt and the pointer rule seed-sources/overview.md.
 
-  --check   check the sources and that seed/rules/ is current, and write nothing
+  --check   check the sources, that seed/rules/ is current and the guide
+            seed/code-conventions/README.md is sound, and write nothing
   --help    print this help
 EOF
 }
@@ -102,14 +111,7 @@ trap 'exit 1' HUP INT TERM
 ERRORS=$TMP/errors
 : >"$ERRORS"
 problem() { printf '%s\n' "$*" >>"$ERRORS"; }
-
-# same A B: succeed when files A and B hold the same text once carriage
-# returns are removed.
-same() {
-  tr -d '\r' <"$1" >"$TMP/same.a"
-  tr -d '\r' <"$2" >"$TMP/same.b"
-  cmp -s "$TMP/same.a" "$TMP/same.b"
-}
+cr=$(printf '\r')
 
 # --- The sources -------------------------------------------------------------
 
@@ -146,6 +148,26 @@ for f in "$CONV"/*/*.md; do
   case $c in
     *[!A-Za-z0-9._/-]*)
       problem "conventions/$c: its name holds a character other than letters, digits, '.', '_' and '-'"
+      continue
+      ;;
+  esac
+  # The installer refuses a subject whose name a project could not give on
+  # its command line, and a folder it could take for one of its temporary
+  # files, which end in .tmp. Every other name in a shipped path ends in .md.
+  # A subject named like the pointer rule, in any letter case, would be the
+  # same path as the pointer rule on a file system that ignores case.
+  s=${c%%/*}
+  case $s in
+    [Oo][Vv][Ee][Rr][Vv][Ii][Ee][Ww].[Mm][Dd])
+      problem "conventions/$c: its subject folder $s and the pointer rule $POINTER are the same name once letter case is ignored, so seed/rules/$FOLDER/$s/ and seed/rules/$FOLDER/$POINTER would collide; rename the folder"
+      continue
+      ;;
+    [!A-Za-z0-9]*)
+      problem "conventions/$c: the name of its subject $s starts with a character other than a letter or a digit, which the installer refuses; rename the folder"
+      continue
+      ;;
+    *.[tT][mM][pP])
+      problem "conventions/$c: the name of its subject $s ends in .tmp, in some letter case, which the installer keeps for its temporary files; rename the folder"
       continue
       ;;
   esac
@@ -226,6 +248,29 @@ END {
   exit 0
 }' "$TMP/scopes.txt" >>"$ERRORS" || die "awk failed while reading the scope list"
 
+# Two subjects, or two conventions of a subject, whose names differ only in
+# letter case would be one path on a file system that ignores case, as on
+# macOS and Windows, so a seed holding both could not be installed there.
+awk '
+{
+  s = $0
+  sub(/\/.*/, "", s)
+  k = tolower(s)
+  if ((k in subject) && subject[k] != s) {
+    if (!((k SUBSEP s) in told))
+      print "conventions/" subject[k] "/ and conventions/" s "/ differ only in letter case, so they would be one folder on a file system that ignores case, such as on macOS and Windows; rename one"
+    told[k SUBSEP s] = 1
+    next
+  }
+  subject[k] = s
+  k = tolower($0)
+  if (k in path)
+    print "conventions/" path[k] " and conventions/" $0 " differ only in letter case, so they would be one file on a file system that ignores case, such as on macOS and Windows; rename one"
+  else
+    path[k] = $0
+}
+END { exit 0 }' "$TMP/conventions" >>"$ERRORS" || die "awk failed while comparing the names of the conventions"
+
 # The links. Every relative link in a convention must lead to a convention, so
 # that it resolves once the conventions are installed without their guide, and
 # must stay in its own subject or go into general, which a project cannot
@@ -297,6 +342,14 @@ BEGIN {
 {
   line = $0
   sub(/\r$/, "", line)
+  # Only a carriage return that ends a line is removed when the rule file is
+  # written. Removing any other would join two lines, and this check would
+  # read other text than the rule file holds, such as front matter after a
+  # carriage return on the first line.
+  if (index(line, "\r") > 0) {
+    print "conventions/" src ":" FNR ": holds a carriage return that does not end a line; remove it"
+    next
+  }
   if (FNR == 1 && line == "---") {
     print "conventions/" src ":1: starts with front matter; a convention holds none, because the scope list gives its paths"
     next
@@ -345,6 +398,11 @@ BEGIN {
 END { exit 0 }' "$CONV/$c" >>"$ERRORS" || die "awk failed while reading conventions/$c"
 done <"$TMP/conventions"
 
+# The pointer rule too may hold a carriage return only at the end of a line.
+if sed "s/$cr\$//" "$POINTER_SRC" | grep -q -- "$cr"; then
+  problem "seed-sources/$POINTER holds a carriage return that does not end a line; remove it"
+fi
+
 if [ -s "$ERRORS" ]; then
   sed "s/^/$PROG: /" "$ERRORS" >&2
   if [ "$MODE" = check ]; then
@@ -355,35 +413,35 @@ fi
 
 # --- Generate into the temporary folder --------------------------------------
 
+# Every rule file has Unix line endings, whatever the line endings of its
+# source, because the installer copies the seed's bytes into a project and
+# refuses a seed that holds a carriage return. The checks above have proven
+# that every carriage return of a convention or the pointer rule ends a line
+# or the file.
 OUT=$TMP/out
 mkdir -p "$OUT/$FOLDER"
-cr=$(printf '\r')
 
 while IFS= read -r c; do
   src=$CONV/$c
   dest=$OUT/$FOLDER/$c
   mkdir -p "${dest%/*}"
   if grep -Fqx -- "$c always" "$TMP/scopes"; then
-    cat "$src" >"$dest"
+    tr -d '\r' <"$src" >"$dest"
     continue
   fi
-  # A source checked out with Windows line endings gets front matter with the
-  # same line endings, so that the file does not mix the two.
-  e=
-  if head -n 1 "$src" | grep -q "$cr\$"; then e=$cr; fi
   {
-    say "---$e"
-    say "paths:$e"
+    say "---"
+    say "paths:"
     while read -r topic glob; do
       [ "$topic" = "$c" ] || continue
-      printf '  - "%s"%s\n' "$glob" "$e"
+      printf '  - "%s"\n' "$glob"
     done <"$TMP/scopes"
-    say "---$e"
-    say "$e"
-    cat "$src"
+    say "---"
+    say ""
+    tr -d '\r' <"$src"
   } >"$dest"
 done <"$TMP/conventions"
-cat "$POINTER_SRC" >"$OUT/$FOLDER/$POINTER"
+tr -d '\r' <"$POINTER_SRC" >"$OUT/$FOLDER/$POINTER"
 
 # --- Compare with seed/rules/ ------------------------------------------------
 
@@ -394,31 +452,54 @@ if [ -e "$RULES" ] && [ ! -d "$RULES" ]; then
   die "seed/rules is not a folder"
 fi
 
+# The guide is written by hand, not generated, but the installer copies it
+# into every project together with the rule files, and refuses a clone whose
+# guide is not a plain file in a real folder or holds a carriage return.
+if [ -h "$SEED/$FOLDER" ]; then
+  die "seed/$FOLDER is a symbolic link; it must be a folder, which holds the guide that the installer copies into every project. Make it a folder again."
+fi
+if [ -h "$SEED/$FOLDER/README.md" ] || [ ! -f "$SEED/$FOLDER/README.md" ]; then
+  die "seed/$FOLDER/README.md is missing or is not a plain file; it is the guide that the installer copies into every project. Put it back as a plain file."
+fi
+if grep -q -- "$cr" "$SEED/$FOLDER/README.md"; then
+  die "seed/$FOLDER/README.md holds a carriage return, which the installer refuses, because it copies the guide's bytes into every project. Remove the carriage returns. In a clone whose Git checked seed/ out with Windows line endings before .gitattributes kept it at Unix line endings, check the seed out again with 'git rm -r -q --cached -- seed && git checkout HEAD -- seed', which discards every change to seed/ that is not committed."
+fi
+
 # The names under seed/rules/ are read one per line below, and the files that
 # have no source are removed by those names. A name with a newline could then
-# name another path, and a symbolic link could lead out of the repository, so
-# nothing is compared or removed while either is there.
+# name another path, a symbolic link could lead out of the repository, and
+# reading anything that is neither a file nor a folder, such as a FIFO, could
+# hang, so nothing is compared or removed while any of them is there. The
+# installer refuses the same.
 : >"$TMP/have"
 if [ -d "$RULES" ]; then
-  (cd "$RULES" && find . \( -type l -o -name '*[!A-Za-z0-9._-]*' \) -print) >"$TMP/unsafe"
+  (cd "$RULES" && find . \( ! -type d ! -type f -o -name '*[!A-Za-z0-9._-]*' \) -print) >"$TMP/unsafe"
   if [ -s "$TMP/unsafe" ]; then
     sed -e 's|^\./||' -e "s|^|$PROG: seed/rules/|" "$TMP/unsafe" >&2
-    die "seed/rules/ holds a symbolic link or a name with a character other than letters, digits, '.', '_' and '-'. Nothing was compared or removed. Remove it by hand, then run scripts/build-seed.sh again."
+    die "seed/rules/ holds a symbolic link, something that is neither a file nor a folder, or a name with a character other than letters, digits, '.', '_' and '-'. Nothing was compared or removed. Remove it by hand, then run scripts/build-seed.sh again."
   fi
   (cd "$RULES" && find . ! -type d) | sed 's|^\./||' | sort >"$TMP/have"
 fi
 (cd "$OUT" && find . -type f) | sed 's|^\./||' | sort >"$TMP/want"
 comm -23 "$TMP/want" "$TMP/have" >"$TMP/missing"
 comm -13 "$TMP/want" "$TMP/have" >"$TMP/stray"
+# The comparison is byte for byte, so a rule file that holds a carriage
+# return, which the generator never writes, is not current.
 comm -12 "$TMP/want" "$TMP/have" | while IFS= read -r p; do
-  if ! same "$OUT/$p" "$RULES/$p"; then
+  if ! cmp -s "$OUT/$p" "$RULES/$p"; then
     say "$p"
   fi
 done >"$TMP/stale"
 
 if [ "$MODE" = check ]; then
   while IFS= read -r p; do err "seed/rules/$p is missing"; done <"$TMP/missing"
-  while IFS= read -r p; do err "seed/rules/$p is not current"; done <"$TMP/stale"
+  while IFS= read -r p; do
+    if grep -q -- "$cr" "$RULES/$p"; then
+      err "seed/rules/$p is not current: it holds a carriage return, which the installer refuses"
+    else
+      err "seed/rules/$p is not current"
+    fi
+  done <"$TMP/stale"
   while IFS= read -r p; do err "seed/rules/$p has no source (a stray file)"; done <"$TMP/stray"
   if [ -s "$TMP/missing" ] || [ -s "$TMP/stale" ] || [ -s "$TMP/stray" ]; then
     die "seed/rules/ is not current. Run scripts/build-seed.sh and commit seed/."

@@ -1166,7 +1166,9 @@ check "24. ... the untracked dropped file is kept" test -f "$R/$RULES/web-apps/t
 check "24. ... and the plan says git does not track it" out_has "keep     $RULES/web-apps/theming.md (no longer shipped; kept because git does not track it"
 
 # 25. A clone whose seed holds a carriage return, as an older clone checked out
-# with Windows line endings does, is refused before anything is planned.
+# with Windows line endings does, is refused before anything is planned. The
+# generator's check refuses it first. The installer's own guard is then tested
+# with that check stubbed, as in 11.
 for f in rules/code-conventions/general/naming.md code-conventions/README.md; do
   C8=$TMP/clone8
   rm -rf "$C8"
@@ -1176,6 +1178,11 @@ for f in rules/code-conventions/general/naming.md code-conventions/README.md; do
   rm -rf "$R"
   newrepo "$R"
   before=$(tree_sum "$R")
+  run_with "$C8/bin/code-conventions" "$R" "$R"
+  check "25. a seed file with carriage returns ($f): the generator's check refuses it" rc_is 1
+  check "25. ... and names the file" out_has "build-seed: seed/$f"
+  check "25. ... and writes nothing" test "$(tree_sum "$R")" = "$before"
+  printf '#!/bin/sh\nexit 0\n' >"$C8/scripts/build-seed.sh"
   for how in "" --dry-run; do
     run_with "$C8/bin/code-conventions" "$R" $how "$R"
     check "25. a seed file with carriage returns ($f${how:+, $how}): exits 1" rc_is 1
@@ -1365,9 +1372,11 @@ run "$R" --without web-apps --without databases --without web-apps "$R"
 check "26. --without web-apps --without databases --without web-apps: exits 0" rc_is 0
 check "26. ... records each subject once, in order of name" test "$(grep '^without' "$R/$REC")" = "without databases${nl}without web-apps"
 
-# A seed file of a subject left out is checked for carriage returns too.
+# A seed file of a subject left out is checked for carriage returns too. The
+# generator's check, which refuses it first, is stubbed, as in 11.
 C12=$TMP/clone-crlf-subject
 make_clone "$C12"
+printf '#!/bin/sh\nexit 0\n' >"$C12/scripts/build-seed.sh"
 f=rules/code-conventions/databases/queries.md
 sed 's/$/'"$(printf '\r')"'/' "$C12/seed/$f" >"$TMP/crlf-seed" && cat "$TMP/crlf-seed" >"$C12/seed/$f"
 R=$TMP/r26i

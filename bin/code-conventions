@@ -269,11 +269,12 @@ list_shipped() {
 }
 
 # check_seed_eol: stop if a file the clone ships holds a carriage return. The
-# generator's check ignores them, but the installer copies the seed's bytes and
-# records their hashes, so every other checkout of the project would see such
-# a file as edited. A clone checked out with Windows line endings before
-# .gitattributes kept seed/ at Unix line endings keeps them after a pull. It
-# checks every shipped file, those of a subject left out too.
+# installer copies the seed's bytes and records their hashes, so every other
+# checkout of the project would see such a file as edited. The generator's
+# check refuses such a seed too; this guard repeats it, so that the installer
+# does not rely on another script. A clone checked out with Windows line
+# endings before .gitattributes kept seed/ at Unix line endings keeps them
+# after a pull. It checks every shipped file, those of a subject left out too.
 check_seed_eol() {
   set -f
   _ifs=$IFS
