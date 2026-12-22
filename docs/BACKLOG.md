@@ -16,6 +16,7 @@ An item's priority reflects how important it is and how much it affects the proj
 
 | ID | Area | Defect | Priority | Found By | Created At |
 | --- | --- | --- | --- | --- | --- |
+| [B0001](backlog/B0001-link-check-does-not-follow-fences-in-list-items.md) | Installer | The link check of the generator follows code fences only at the top level of a file, so inside a list item or a quote it can skip a real link or fail on an example link. | C4 | Proofmaster | 2026-12-22T00:38:21Z |
 
 ## Gaps
 
