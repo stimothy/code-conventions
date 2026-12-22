@@ -68,9 +68,9 @@ public class DatabaseCustomerDirectory(ShopContext shop) : ICustomerDirectory
 
 Check a part of a query that cannot be bound, such as a sort column the user chose, against a fixed list of allowed values. This holds for every query: a raw query, and a query through a structured layer, such as an ORM that orders by a column named in text.
 
-A database takes only values as bound parameters. The name of a column or a sort direction is part of the query itself, so it cannot be bound. In a raw query, text the user chose then becomes part of the SQL, which opens it to SQL injection. In a structured layer, it can still name any column, even one the user is not meant to see, and a name that does not exist fails only when the query runs. A fixed list lets only the parts you chose into the query.
+A database takes only values as bound parameters. The name of a column or a sort direction is part of the query itself, so it cannot be bound. In a raw query, text the user chose then becomes part of the SQL, which opens it to SQL injection. The same holds in a layer that takes SQL text, such as PDO. In an ORM that orders by a column named in text, it can still name any column, even one the user is not meant to see, and a name that does not exist fails only when the query runs. A fixed list lets only the parts you chose into the query.
 
-The examples continue the ones above. The user sorts the list of customers by clicking the header of a column. In the good version, only `City` and `Name` are allowed, and any other column is refused before the query runs. In the bad version, Entity Framework orders by whatever column the user named, so a user who sends `CreditLimit` learns from the order of the list which customers have the highest credit limit, though the list does not show it.
+The examples continue the ones above. The user sorts the list of customers by clicking the header of a column. In the good version, only `City` and `Name` are allowed, and any other column is refused before the query runs. In the bad version, Entity Framework orders by whatever column the user named, so a user who sends `CreditLimit` learns from the order of the list which customers have the highest credit limit, though the list does not show it. The good version can order by a `string`, because both allowed columns hold text, while the bad version must take `object`, because the user may name a column of any type.
 
 Good:
 
@@ -94,7 +94,7 @@ public class DatabaseCustomerDirectory(ShopContext shop) : ICustomerDirectory
         }
 
         return await shop.Customers
-            .OrderBy(object (Customer customer) => EF.Property<object>(customer, sortColumn))
+            .OrderBy(string (Customer customer) => EF.Property<string>(customer, sortColumn))
             .ToListAsync();
     }
 }
