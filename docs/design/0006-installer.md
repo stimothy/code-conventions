@@ -3,14 +3,14 @@ id: "0006"
 title: Installer
 description: "How the code-conventions command installs the rule files into a project and updates them there: what it writes, the install record, how a re-run decides for each file, its refusals and safety limits, how it is tested, and where it departs from the War Table's installer."
 createdAt: 2026-12-22T00:04:41Z
-updatedAt: 2026-12-22T03:10:43Z
+updatedAt: 2026-12-22T03:10:52Z
 ---
 
 # Installer
 
 The conventions reach a project through one command, `bin/code-conventions`. A person clones this repository once and runs the command at the top of a project's Git work tree. It copies the [rule files](0005-rule-files.md) from `seed/` into the project's `.claude/`, together with a guide for the project, and records what it installed and from which version. Running it again is how a project is updated: a re-run brings the project up to the version of the clone it runs from, and leaves everything else alone.
 
-The installer works at the project level only. It never writes to the home directory, to `~/.claude/` or anywhere else outside the project, apart from the temporary folder that the generator's check makes and removes ([D0031](../decisions/2026-12-21.md#d0031-install-the-conventions-as-rule-files)). It is a trimmed copy of the Claude War Table's installer, `bin/war-table` at release `v1.0.2`, credited in its header ([D0036](../decisions/2026-12-21.md#d0036-installer-details)). It keeps that script's command form, refusals, safety limits, plan, `--dry-run`, record and re-run decisions, and [Departures from the War Table's installer](#departures-from-the-war-tables-installer) lists what differs. A fix to one copy has to be carried to the other by hand.
+The installer works at the project level only. It never writes to the home directory, to `~/.claude/` or anywhere else outside the project, apart from the temporary folder that the generator's check makes and removes ([D0031](../decisions/2026-12-21.md#d0031-install-the-conventions-as-rule-files)). It updates an installed file by writing through it, not by replacing it, so a hard link to that file made outside the project changes with it, and a copy that fails half way leaves a partial file, which the next run reports as edited. It is a trimmed copy of the Claude War Table's installer, `bin/war-table` at release `v1.0.2`, credited in its header ([D0036](../decisions/2026-12-21.md#d0036-installer-details)). It keeps that script's command form, refusals, safety limits, plan, `--dry-run`, record and re-run decisions, and [Departures from the War Table's installer](#departures-from-the-war-tables-installer) lists what differs. A fix to one copy has to be carried to the other by hand.
 
 ## The command
 
