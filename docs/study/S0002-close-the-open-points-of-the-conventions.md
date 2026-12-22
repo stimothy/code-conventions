@@ -503,7 +503,7 @@ The work is split into 20 changes, numbered so that the records can name them. C
 
 ### In review
 
-- **6. Add the formatting and linting convention.** New `general/formatting-and-linting.md` with its index row and an `always` line, answer 3, with the sentence on setting up a linter (D0045). It says nothing about the order of imports, which change 19 adds. Title `feat: add the formatting and linting convention`, label `release:minor`.
+- **6. Add the formatting and linting convention.** New `general/formatting-and-linting.md` with its index row and an `always` line, answer 3, with the sentence on setting up a linter (D0045). It says nothing about the order of imports, which change 19 adds. Its review added one sentence to the list of weakened checks in `general/testing.md`, which points to the new convention. Title `feat: add the formatting and linting convention`, label `release:minor`.
 - **13. Hold the light, dark and color-blind themes for every web app.** The opening of `web-apps/theming.md`, its line in the scope list and its row in the rule files design doc (D0045). The opening says that the shared theme holds for React, Angular and similar frameworks, and the light, dark and color-blind themes for every web app. Components and web-app Testing keep their openings and their globs, and Theming gains globs for server templates. Breaking. It no longer closes G0005, because D0047 widens web-app Testing too, which change 18 does. Title `feat: hold the light, dark and color-blind themes for every web app`, label `release:minor`.
 
 ### Ready to build now
