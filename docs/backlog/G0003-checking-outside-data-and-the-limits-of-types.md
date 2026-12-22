@@ -15,7 +15,7 @@ Code can follow [Data objects](../../conventions/general/data-objects.md) with a
 
 ## Details
 
-A review of the conventions that the Commander asked for confirmed this, and a fresh Assayer validated it. Only the Commander states what a convention says, so each point below waits for the Commander's answer.
+A review of the conventions that the Commander asked for confirmed this, and a fresh Assayer validated it. By D0042 each point below is settled by the chain of command, and the study [S0002](../study/S0002-close-the-open-points-of-the-conventions.md) says how.
 
 - **Checking outside data.** "Turn it into a typed object" does not say whether the data is checked as it comes in. The TypeScript example uses a cast or generic, which checks nothing.
 - **Plain JavaScript.** [Types](../../conventions/general/types.md) and [Docblocks](../../conventions/general/docblocks.md) do not say whether a plain JavaScript project writes its types in JSDoc.
@@ -23,7 +23,7 @@ A review of the conventions that the Commander asked for confirmed this, and a f
 
 ## Proposed fix
 
-The Commander chooses for each point, and the answer is then written into the convention and recorded as a decision.
+Each point is answered as the study S0002 sets out, and the answer is then written into the convention and recorded as a decision. The options were:
 
 - **Checking outside data.** Outside data is checked when it is converted; or a conversion without a check is enough; or validation becomes a convention of its own.
 - **Plain JavaScript.** Yes; or no.

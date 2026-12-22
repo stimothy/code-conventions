@@ -15,7 +15,7 @@ Without a convention each project settles these alone, which is what the shared 
 
 ## Details
 
-A review of the conventions that the Commander asked for confirmed this, and a fresh Assayer validated it. Only the Commander states what a convention says, so each point below waits for the Commander's answer.
+A review of the conventions that the Commander asked for confirmed this, and a fresh Assayer validated it. By D0042 each point below is settled by the chain of command, and the study [S0002](../study/S0002-close-the-open-points-of-the-conventions.md) says how.
 
 - **Error handling.** No convention covers exceptions against returned values, where errors are caught, or swallowing them.
 - **Secrets and configuration.** No convention covers where configuration and secrets are kept and how code reads them.
@@ -24,7 +24,7 @@ A review of the conventions that the Commander asked for confirmed this, and a f
 
 ## Proposed fix
 
-The Commander chooses for each point, and the answer is then written into the convention and recorded as a decision.
+Each point is answered as the study S0002 sets out, and the answer is then written into the convention and recorded as a decision. The options were:
 
 - **Error handling.** The Commander states a convention; or leaves it to each language's subject.
 - **Secrets and configuration.** The Commander states a convention; or leaves it out.

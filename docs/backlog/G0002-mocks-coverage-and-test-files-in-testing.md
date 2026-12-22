@@ -15,7 +15,7 @@ Agents that follow [Testing](../../conventions/general/testing.md) and [Test str
 
 ## Details
 
-A review of the conventions that the Commander asked for confirmed this, and a fresh Assayer validated it. Only the Commander states what a convention says, so each point below waits for the Commander's answer.
+A review of the conventions that the Commander asked for confirmed this, and a fresh Assayer validated it. By D0042 each point below is settled by the chain of command, and the study [S0002](../study/S0002-close-the-open-points-of-the-conventions.md) says how.
 
 - **What a unit test mocks.** A unit test "mocks what it is not explicitly trying to test", but the examples use real data objects and nothing says why.
 - **The coverage mark.** It is not said whether 80% is enforced by a failing check or is a target, or which measure counts: lines, statements or branches.
@@ -24,7 +24,7 @@ A review of the conventions that the Commander asked for confirmed this, and a f
 
 ## Proposed fix
 
-The Commander chooses for each point, and the answer is then written into the convention and recorded as a decision.
+Each point is answered as the study S0002 sets out, and the answer is then written into the convention and recorded as a decision. The options were:
 
 - **What a unit test mocks.** Domain objects and plain data are never mocked; or only what sits behind a port is mocked; or everything is mocked and the examples change.
 - **The coverage mark.** A failing check at 80% with a named measure; or a target only; or the measure is left to the project's tool.
