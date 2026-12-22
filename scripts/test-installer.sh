@@ -22,7 +22,8 @@ set -u
 LC_ALL=C
 export LC_ALL
 unset CDPATH GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR \
-  GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_PREFIX
+  GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_PREFIX \
+  GIT_ICASE_PATHSPECS
 
 SH=${CODE_CONVENTIONS_TEST_SHELL:-sh}
 CLONE=$(cd -P -- "$(dirname -- "$0")/.." && pwd -P) || exit 1
@@ -1066,6 +1067,25 @@ rm -rf "$R/seed"
 git -C "$R" checkout -q -- seed
 check "23. a checkout with core.autocrlf=true writes the seed's files with no carriage return" test -z "$(grep -r -l "$(printf '\r')" "$R/seed")"
 check "23. ... (the test's checkout wrote the seed)" test -f "$R/seed/rules/code-conventions/overview.md"
+
+# 24. GIT_ICASE_PATHSPECS cannot make the check that git tracks a dropped file
+# match a sibling whose name differs only in case.
+C7=$TMP/clone7
+make_clone "$C7"
+R=$TMP/r24
+newrepo "$R"
+run_with "$C7/bin/code-conventions" "$R" "$R"
+rm "$C7/conventions/web-apps/theming.md"
+grep -v '^web-apps/theming\.md ' "$C7/seed-sources/scopes.txt" >"$TMP/scopes" &&
+  cat "$TMP/scopes" >"$C7/seed-sources/scopes.txt"
+regenerate "$C7"
+blob=$(git -C "$R" hash-object -w -- "$R/$RULES/web-apps/theming.md")
+git -C "$R" update-index --add --cacheinfo "100644,$blob,$RULES/web-apps/THEMING.md"
+(cd "$R" && GIT_ICASE_PATHSPECS=1 "$SH" "$C7/bin/code-conventions" "$R") </dev/null >"$OUT" 2>&1
+RC=$?
+check "24. GIT_ICASE_PATHSPECS=1 with an upper-case sibling only in the index: exits 0" rc_is 0
+check "24. ... the untracked dropped file is kept" test -f "$R/$RULES/web-apps/theming.md"
+check "24. ... and the plan says git does not track it" out_has "keep     $RULES/web-apps/theming.md (no longer shipped; kept because git does not track it"
 
 echo
 echo "$PASSED passed, $FAILED failed (installer run with $SH)."
