@@ -3,14 +3,14 @@ id: "0006"
 title: Installer
 description: "How the code-conventions command installs the rule files into a project and updates them there: what it writes, the install record, how a re-run decides for each file, the subjects a project leaves out, its refusals and safety limits, how it is tested, and where it departs from the War Table's installer."
 createdAt: 2026-12-22T00:04:41Z
-updatedAt: 2026-12-22T06:11:21Z
+updatedAt: 2026-12-22T07:23:02Z
 ---
 
 # Installer
 
 The conventions reach a project through one command, `bin/code-conventions`. A person clones this repository once and runs the command at the top of a project's Git work tree. It copies the [rule files](0005-rule-files.md) from `seed/` into the project's `.claude/`, together with a guide for the project, and records what it installed and from which version. Running it again is how a project is updated: a re-run brings the project up to the version of the clone it runs from, and leaves everything else alone.
 
-The installer works at the project level only. It never writes to the home directory, to `~/.claude/` or anywhere else outside the project, apart from the temporary folder that the generator's check makes and removes ([D0031](../decisions/2026-12-21.md#d0031-install-the-conventions-as-rule-files)). It updates an installed file by writing through it, not by replacing it, so a hard link to that file made outside the project changes with it, and a copy that fails half way leaves a partial file, which the next run reports as edited. It is a trimmed copy of the Claude War Table's installer, `bin/war-table` at release `v1.0.2`, credited in its header ([D0036](../decisions/2026-12-21.md#d0036-installer-details)). It keeps that script's command form, refusals, safety limits, plan, `--dry-run`, record and re-run decisions, and [Departures from the War Table's installer](#departures-from-the-war-tables-installer) lists what differs. A fix to one copy has to be carried to the other by hand.
+The installer works at the project level only. It never writes to the home directory, to `~/.claude/` or anywhere else outside the project, apart from the temporary folder that the generator's check makes and removes ([D0031](../decisions/2026-12-21.md#d0031-install-the-conventions-as-rule-files)). It installs for Claude Code only: not as a Claude Code plugin or skills, and nothing for other tools, such as `AGENTS.md` or other agents' rule files. It updates an installed file by writing through it, not by replacing it, so a hard link to that file made outside the project changes with it, and a copy that fails half way leaves a partial file, which the next run reports as edited. It is a trimmed copy of the Claude War Table's installer, `bin/war-table` at release `v1.0.2`, credited in its header ([D0036](../decisions/2026-12-21.md#d0036-installer-details)). It keeps that script's command form, refusals, safety limits, plan, `--dry-run`, record and re-run decisions, and [Departures from the War Table's installer](#departures-from-the-war-tables-installer) lists what differs. A fix to one copy has to be carried to the other by hand.
 
 ## The command
 
@@ -191,13 +191,14 @@ It covers a first install, a second run that changes nothing, an update after a 
 
 It does not cover asking on a terminal, or a change to the project while the installer waits for an answer or between its plan and its writes, because it runs with no terminal. It does not cover a project whose Git converts line endings on checkout, apart from a record with carriage returns. Whether it runs on a file system that ignores case depends on the computer it runs on.
 
-It runs under `sh` with `sh scripts/test-installer.sh`, and under `dash` with `CODE_CONVENTIONS_TEST_SHELL=dash dash scripts/test-installer.sh`. No workflow runs it yet. The Commander decided in [D0041](../decisions/2026-12-22.md#d0041-checks-for-the-generator-and-the-installer) that a job that is not required will run it on every pull request, and until that change merges it runs locally, as [CLAUDE.md](../../CLAUDE.md) says.
+It runs under `sh` with `sh scripts/test-installer.sh`, and under `dash` with `CODE_CONVENTIONS_TEST_SHELL=dash dash scripts/test-installer.sh`. The `generator and installer` job, which is not required, also runs it on every pull request on GitHub's Ubuntu runner, whose `sh` is `dash` ([D0041](../decisions/2026-12-22.md#d0041-checks-for-the-generator-and-the-installer)). [Pull request checks](0003-pull-request-checks.md#checks-that-are-not-required) describes the job.
 
 ## What this rests on
 
 The layout depends on what Claude Code does with a project's files today, and it may change.
 
 - Every Markdown file under `.claude/rules/`, at any depth, loads as a rule, by its `paths` front matter or always.
+- A symbolic link in `.claude/rules/` that leads outside the working folder is treated as an external import: it needs approval, and even then only rules without `paths` load. So the installer copies the rule files into the project, and does not link them to the clone.
 - `.claude/code-conventions/` is not among the folders Claude Code reads, so the guide and the record load into no session.
 - The rule files are written for this repository's Markdown lint settings, which turn off the line-length rule. A project that lints `.claude/` with default settings sees failures in files it does not own, the guide among them, so the guide says to leave both installed folders, `.claude/rules/code-conventions/` and `.claude/code-conventions/`, out of the project's lint run.
 
