@@ -17,8 +17,6 @@ An item's priority reflects how important it is and how much it affects the proj
 | ID | Area | Defect | Priority | Found By | Created At |
 | --- | --- | --- | --- | --- | --- |
 | [B0015](backlog/B0015-installer-compares-paths-in-the-letter-case-they-were-typed.md) | Installer | Under `sh` and `bash` on macOS the installer compares paths in the letter case they were typed, so its refusal of the home folder misses a path typed in another case. | C3 | Proofmaster | 2026-12-22T15:53:04Z |
-| [B0016](backlog/B0016-error-handling-examples-are-wrong-in-three-places.md) | Conventions | The examples of Error handling miss a service that cannot be reached, paste a value from the request into a URL, and call an outside service without a port. | C3 | Raider | 2026-12-22T18:28:04Z |
-| [B0017](backlog/B0017-configuration-example-accepts-empty-settings.md) | Conventions | The good example of Configuration accepts an empty address and an empty, zero or negative timeout, which is what a copy of the committed `.env.example` gives. | C3 | Recruit | 2026-12-22T18:28:04Z |
 
 ## Gaps
 

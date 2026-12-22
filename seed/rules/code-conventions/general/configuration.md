@@ -48,8 +48,8 @@ export interface ShopConfiguration {
 export function readConfiguration(environment: Record<string, string | undefined>): ShopConfiguration {
   const databaseUrl: string | undefined = environment.DATABASE_URL;
   const sessionTimeoutMinutes: number = Number(environment.SESSION_TIMEOUT_MINUTES);
-  if (databaseUrl === undefined || !Number.isInteger(sessionTimeoutMinutes)) {
-    throw new ConfigurationError("DATABASE_URL and SESSION_TIMEOUT_MINUTES must be set.");
+  if (!databaseUrl || !Number.isInteger(sessionTimeoutMinutes) || sessionTimeoutMinutes < 1) {
+    throw new ConfigurationError("DATABASE_URL must be set, and SESSION_TIMEOUT_MINUTES must be a whole number above zero.");
   }
 
   return { databaseUrl, sessionTimeoutMinutes };

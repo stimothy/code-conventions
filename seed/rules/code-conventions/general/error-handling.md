@@ -24,7 +24,12 @@ Good, in TypeScript:
  * @throws {@link ExchangeRateUnavailableError} if the exchange rate service cannot be reached.
  */
 export async function loadExchangeRate(currency: string): Promise<number> {
-  const response: Response = await fetch(`${EXCHANGE_RATE_SERVICE}/rates/${currency}`);
+  let response: Response;
+  try {
+    response = await fetch(`${EXCHANGE_RATE_SERVICE}/rates?currency=${encodeURIComponent(currency)}`);
+  } catch (error: unknown) {
+    throw new ExchangeRateUnavailableError(currency, { cause: error });
+  }
   if (!response.ok) {
     throw new ExchangeRateUnavailableError(currency);
   }
@@ -38,7 +43,12 @@ Bad:
 ```typescript
 /** Loads how many cents of a currency one euro buys today, or -1 if the exchange rate service cannot be reached. */
 export async function loadExchangeRate(currency: string): Promise<number> {
-  const response: Response = await fetch(`${EXCHANGE_RATE_SERVICE}/rates/${currency}`);
+  let response: Response;
+  try {
+    response = await fetch(`${EXCHANGE_RATE_SERVICE}/rates?currency=${encodeURIComponent(currency)}`);
+  } catch (error: unknown) {
+    return -1;
+  }
   if (!response.ok) {
     return -1;
   }
@@ -53,28 +63,38 @@ Catch an error only where the code can act on it, such as by answering the user 
 
 Code that cannot act on an error can only hide it or pass it on unchanged, so a catch there adds code and does nothing for the failure. The code that can act knows what the failure means for the user. Context added on the way tells that code more about what failed.
 
-In the good version, the controller can tell the customer that prices cannot be shown, so it catches the error there. In the bad version, the service catches the error only to throw it again.
+In the good version, the controller can tell the customer that prices cannot be shown, so it catches the error there. In the bad version, the service catches the error only to throw it again. The service reaches the exchange rate service through its port `ExchangeRates`, and `ConvertedPrice` is the shared data type that the controller answers with.
 
 Good, in TypeScript, in the controller that answers the request:
 
 ```typescript
+import { ConvertedPrice } from "./converted-price";
 import { ExchangeRateUnavailableError } from "./exchange-rate-unavailable-error";
-import { Price } from "./price";
 import { PriceListRequest } from "./price-list-request";
-import { pricesIn } from "./price-list-service";
+import { PriceListService } from "./price-list-service";
 
-/** Answers a request for the price list in the customer's currency. */
-export async function showPriceList(request: PriceListRequest): Promise<Response> {
-  try {
-    const prices: Price[] = await pricesIn(request.currency);
+/** Answers requests for the price list. */
+export class PriceListController {
+  private readonly priceList: PriceListService;
 
-    return Response.json(prices);
-  } catch (error: unknown) {
-    if (error instanceof ExchangeRateUnavailableError) {
-      return new Response("Prices in your currency cannot be shown right now.", { status: 503 });
+  /** Takes the service that works out the prices it answers with. */
+  constructor(priceList: PriceListService) {
+    this.priceList = priceList;
+  }
+
+  /** Answers a request for the price list in the customer's currency. */
+  async show(request: PriceListRequest): Promise<Response> {
+    try {
+      const prices: ConvertedPrice[] = await this.priceList.pricesIn(request.currency);
+
+      return Response.json(prices);
+    } catch (error: unknown) {
+      if (error instanceof ExchangeRateUnavailableError) {
+        return new Response("Prices in your currency cannot be shown right now.", { status: 503 });
+      }
+
+      throw error;
     }
-
-    throw error;
   }
 }
 ```
@@ -82,18 +102,28 @@ export async function showPriceList(request: PriceListRequest): Promise<Response
 Bad, in the service that works out the prices:
 
 ```typescript
-/**
- * Works out the price list in a currency.
- *
- * @throws {@link ExchangeRateUnavailableError} if the exchange rate service cannot be reached.
- */
-export async function pricesIn(currency: string): Promise<Price[]> {
-  try {
-    const rate: number = await loadExchangeRate(currency);
+/** Works out the prices of the catalog in other currencies. */
+export class PriceListService {
+  private readonly exchangeRates: ExchangeRates;
 
-    return catalog.prices().map((price: Price): Price => price.convertedAt(rate));
-  } catch (error: unknown) {
-    throw error;
+  /** Takes the port that gives the exchange rates to convert at. */
+  constructor(exchangeRates: ExchangeRates) {
+    this.exchangeRates = exchangeRates;
+  }
+
+  /**
+   * Works out the price list in a currency.
+   *
+   * @throws {@link ExchangeRateUnavailableError} if the exchange rate service cannot be reached.
+   */
+  async pricesIn(currency: string): Promise<ConvertedPrice[]> {
+    try {
+      const rate: number = await this.exchangeRates.rateIn(currency);
+
+      return catalog.prices().map((price: Price): ConvertedPrice => price.convertedAt(rate));
+    } catch (error: unknown) {
+      throw error;
+    }
   }
 }
 ```
