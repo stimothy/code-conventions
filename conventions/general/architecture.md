@@ -38,8 +38,8 @@ class ReportArchive
     add(report)
         this.storage.save(report.name, report.content)
 
-storage = new DiskFileStorage()
-archive = new ReportArchive(storage)
+function create_archive()
+    return new ReportArchive(new DiskFileStorage())
 ```
 
 Bad:
@@ -49,7 +49,8 @@ class ReportArchive
     add(report)
         write_to_disk("/reports/" + report.name, report.content)
 
-archive = new ReportArchive()
+function create_archive()
+    return new ReportArchive()
 ```
 
 ## Respect import boundaries
