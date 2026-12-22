@@ -46,6 +46,7 @@ The project adds its own commands and rules below this line.
 - Report security issues through private vulnerability reporting ([SECURITY.md](SECURITY.md)), never in public issues, pull requests or discussions.
 - The repo is public: never commit secrets, credentials or tokens.
 - Put temp files outside the repo.
+- Give every guard and refusal of a script a test case of its own, which fails when the guard is removed. Before calling a change to a script done, remove each guard that the change added or touched, alone, and see its case fail. Name in the script's design doc what no case tests.
 
 ## Git and pull requests
 
