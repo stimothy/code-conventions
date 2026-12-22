@@ -226,7 +226,10 @@ check "3. a run after the update has nothing to do" out_has "nothing to do"
 run_with "$C2/bin/code-conventions" "$R2" "$R2"
 check "3. a removed rule file that was edited is kept" grep -q '^A local edit.$' "$R2/$RULES/web-apps/theming.md"
 check "3. ... and reported" out_has "keep     $RULES/web-apps/theming.md (no longer shipped, but edited"
+check "3. ... and not also as a file the installer never wrote" out_lacks "leave    $RULES/web-apps/theming.md"
+check "3. ... and the report says it is still recorded" out_has "Kept, though this version no longer ships them, because they were edited"
 check "3. ... and it stays in the record" grep -q "^owned [0-9a-f]* $RULES/web-apps/theming.md\$" "$R2/$REC"
+check "3. ... and the record's owned lines stay in order of path" sh -c "grep '^owned ' '$R2/$REC' | sort -c -k 3"
 check "3. ... and its folder stays" test -d "$R2/$RULES/web-apps"
 
 # 4. An edited installed file is kept and reported, now and on the next run.
@@ -385,6 +388,7 @@ bad_record() {
 bad_record "an absolute owned path" "owned $h_sentinel $TMP/sentinel.md"
 bad_record "an owned path with .." "owned $h_sentinel $RULES/../../../../sentinel.md"
 bad_record "an owned path with ." "owned $h_local $RULES/./x.md"
+bad_record "an owned path with a double slash, which would name a shipped file" "owned $(grep "^owned .* $RULES/general/types.md\$" "$TMP/good-record" | cut -d' ' -f2) $RULES//general/types.md"
 bad_record "an owned path outside .claude/" "owned $h_readme README.md"
 bad_record "a project's own file beside the rules folder" "owned $h_local .claude/rules/code-conventions-local.md"
 bad_record "the rules folder itself" "owned $h_local $RULES"
@@ -395,6 +399,10 @@ bad_record "the record itself" "owned $h_notes $REC"
 bad_record "a settings file" "owned $h_settings .claude/settings.json"
 bad_record "a path with a space" "owned $h_local $RULES/general/a b.md"
 bad_record "an unknown line" "delete README.md"
+check "9. ... and says to update the clone" out_has "update the clone"
+bad_record "a without line, which a newer version writes" "without databases"
+check "9. ... and says to update the clone" out_has "update the clone"
+bad_record "an empty version" "version "
 bad_record "a War Table seed line" "seed docs/README.md"
 bad_record "a path listed twice" "$(grep "^owned .* $RULES/general/types.md\$" "$TMP/good-record")"
 bad_record "a hash that is not hexadecimal" "owned $(echo "$h_local" | tr 'a-f' 'g-l') $RULES/general/x.md"
@@ -411,6 +419,18 @@ check "9. ... and does not suggest removing the record" out_lacks "remove it"
 git -C "$R" checkout -q -- .
 run "$R" "$R"
 check "9. the good record still works" out_has "Done. Nothing changed."
+# A record whose last line has no newline is read whole.
+printf '%s' "$(cat "$TMP/good-record")" >"$R/$REC"
+run "$R" "$R"
+check "9. a record whose last line has no newline: exits 0" rc_is 0
+check "9. ... and its last line is read: nothing is adopted" out_lacks "adopt    "
+git -C "$R" checkout -q -- .
+# A 64-digit hash, as a repository with SHA-256 objects writes, is valid.
+sed "s|^owned [0-9a-f]* $RULES/general/types.md\$|owned $(printf '%064d' 0) $RULES/general/types.md|" "$TMP/good-record" >"$R/$REC"
+run "$R" "$R"
+check "9. a record with a 64-digit hash is valid" rc_is 0
+check "9. ... and the file it names is adopted" out_has "adopt    $RULES/general/types.md"
+git -C "$R" checkout -q -- .
 
 # 10. Refusals.
 mkdir "$TMP/plain"
@@ -454,12 +474,38 @@ check "10. ... and nothing is written" test ! -e "$R/.claude"
 RC=$?
 check "10. GIT_DIR naming another repository does not make a plain folder one" out_has "is not in a git work tree"
 check "10. ... and nothing is written there" test ! -e "$TMP/plain/.claude"
+run "$R" "$TMP/no-such-project"
+check "10. a project path that does not exist is refused" rc_is 1
+check "10. ... by name" out_has "$TMP/no-such-project is not a folder"
+if [ "$(id -u)" -eq 0 ]; then
+  echo "SKIP: 10. a project folder that cannot be entered (running as root)"
+else
+  mkdir "$TMP/locked"
+  chmod 000 "$TMP/locked"
+  run "$R" "$TMP/locked"
+  chmod 755 "$TMP/locked"
+  check "10. a project folder that cannot be entered is refused" rc_is 1
+  check "10. ... by name" out_has "cannot enter $TMP/locked"
+fi
+C7=$TMP/clone-self
+make_clone "$C7"
+newrepo "$C7"
+run_with "$C7/bin/code-conventions" "$C7"
+check "10. the clone itself, as the default project, is refused" rc_is 1
+check "10. ... by name" out_has "which is the clone of the code conventions"
+check "10. ... and nothing is written there" test ! -e "$C7/.claude"
+run_with "$C7/bin/code-conventions" "$TMP" "$C7"
+check "10. the clone itself, given by path, is refused" out_has "which is the clone of the code conventions"
+check "10. ... and the clone stays clean" is_clean "$C7"
 run "$R" --force "$R"
 check "10. an unknown option is a usage error" rc_is 2
+check "10. ... by name" out_has "unknown option: --force"
 run "$R" "$R" "$R"
 check "10. a second project is a usage error" rc_is 2
+check "10. ... by name" out_has "only one project can be given"
 run "$R" ""
 check "10. an empty project path is a usage error" rc_is 2
+check "10. ... by name" out_has "the project path is empty"
 run "$R" --help
 check "10. --help exits 0" rc_is 0
 check "10. ... and prints the usage" out_has "code-conventions [--dry-run] [<project>]"
@@ -492,6 +538,7 @@ seed_refused() {
 }
 ln -s naming.md "$C4/seed/rules/code-conventions/general/link.md"
 seed_refused "a symbolic link" "holds a symbolic link"
+check "11. ... and names it" out_has "  seed/rules/code-conventions/general/link.md"
 rm "$C4/seed/rules/code-conventions/general/link.md"
 echo "A rule." >"$C4/seed/rules/code-conventions/general/a rule.md"
 seed_refused "a name with a space" "holds a symbolic link"
@@ -501,7 +548,7 @@ seed_refused "a name with a newline" "holds a symbolic link"
 rm "$C4/seed/rules/code-conventions/general/evil${nl}naming.md"
 mv "$C4/seed/code-conventions" "$C4/guide-folder"
 ln -s ../guide-folder "$C4/seed/code-conventions"
-seed_refused "a guide folder that is a link" "seed/code-conventions is a symbolic link or not a folder"
+seed_refused "a guide folder that is a link" "the clone's seed/code-conventions is a symbolic link"
 rm "$C4/seed/code-conventions"
 mv "$C4/guide-folder" "$C4/seed/code-conventions"
 mv "$C4/seed/rules/code-conventions" "$C4/rules-folder"
@@ -509,8 +556,59 @@ mkdir "$C4/seed/rules/code-conventions"
 seed_refused "no rule file" "holds no rule file"
 rmdir "$C4/seed/rules/code-conventions"
 mv "$C4/rules-folder" "$C4/seed/rules/code-conventions"
+mkfifo "$C4/seed/rules/code-conventions/general/pipe.md"
+seed_refused "a FIFO" "holds a symbolic link"
+rm "$C4/seed/rules/code-conventions/general/pipe.md"
+# link_seed_folder DIR: replace the clone's DIR with a link to a copy of it,
+# check the run is refused, and put DIR back.
+link_seed_folder() {
+  mv "$C4/$1" "$C4/moved-folder"
+  ln -s "$C4/moved-folder" "$C4/$1"
+  seed_refused "a $1 that is a link" "the clone's $1 is a symbolic link"
+  rm "$C4/$1"
+  mv "$C4/moved-folder" "$C4/$1"
+}
+link_seed_folder seed
+link_seed_folder seed/rules
+link_seed_folder seed/rules/code-conventions
+mv "$C4/seed/rules/code-conventions" "$C4/moved-folder"
+echo "Not a folder." >"$C4/seed/rules/code-conventions"
+run_with "$C4/bin/code-conventions" "$R" "$R"
+check "11. a clone whose seed/rules/code-conventions is a file is refused" out_has "does not look like a clone"
+rm "$C4/seed/rules/code-conventions"
+mv "$C4/moved-folder" "$C4/seed/rules/code-conventions"
 run_with "$C4/bin/code-conventions" "$R" "$R"
 check "11. the same clone, repaired, installs" rc_is 0
+R=$TMP/r11b
+newrepo "$R"
+rm -rf "$C4/seed/code-conventions"
+run_with "$C4/bin/code-conventions" "$R" "$R"
+check "11. a clone with no guide folder is refused" out_has "does not look like a clone"
+mkdir "$C4/seed/code-conventions"
+cp "$CLONE/seed/code-conventions/README.md" "$C4/seed/code-conventions/"
+C10=$TMP/clone-nobin
+make_clone "$C10"
+mv "$C10/bin" "$C10/tools"
+run_with "$C10/tools/code-conventions" "$R" "$R"
+check "11. an installer outside bin/ of a clone is refused" out_has "does not look like a clone"
+check "11. ... and nothing is written" test ! -e "$R/.claude"
+if [ "$(id -u)" -ne 0 ]; then
+  chmod 000 "$C4/seed/rules/code-conventions/general"
+  run_with "$C4/bin/code-conventions" "$R" "$R"
+  chmod 755 "$C4/seed/rules/code-conventions/general"
+  check "11. a clone whose rules folder cannot be listed is refused" out_has "cannot list the clone's seed/rules/code-conventions/"
+  check "11. ... and nothing is written" test ! -e "$R/.claude"
+fi
+# Without git on the PATH, the run stops at once.
+mkdir "$TMP/nogit"
+for t in sh dash cat sed awk find sort cmp wc ls mkdir cp rm rmdir mv readlink printf tr dirname; do
+  if p=$(command -v "$t") && [ -x "$p" ]; then ln -s "$p" "$TMP/nogit/$t"; fi
+done
+(cd "$R" && PATH=$TMP/nogit "$SH" "$INSTALLER" "$R") </dev/null >"$OUT" 2>&1
+RC=$?
+check "11. without git, the run stops" rc_is 1
+check "11. ... and says why" out_has "git is required"
+check "11. ... and nothing is written" test ! -e "$R/.claude"
 
 # 12. A symbolic link at one of the installer's folders stops the run, whether
 # it leads inside the project or out of it.
@@ -533,6 +631,18 @@ for d in .claude .claude/rules $RULES .claude/code-conventions $RULES/general; d
   run "$R" --dry-run "$R"
   check "12. ... and --dry-run stops too" rc_is 1
 done
+# A subject folder linked out of the project, to files identical to the ones
+# shipped, is refused before anything is read through it.
+R=$TMP/r12-identical
+newrepo "$R"
+mkdir -p "$R/$RULES" "$TMP/outside-general"
+cp "$CLONE"/seed/rules/code-conventions/general/* "$TMP/outside-general/"
+ln -s "$TMP/outside-general" "$R/$RULES/general"
+commit_all "$R"
+run "$R" "$R"
+check "12. a subject folder linked to identical files out of the project is refused" rc_is 1
+check "12. ... and says why" out_has "$RULES/general is a symbolic link"
+check "12. ... and nothing is recorded" test ! -e "$R/$REC"
 R=$TMP/r12-out
 newrepo "$R"
 mkdir "$TMP/outside1"
@@ -617,6 +727,9 @@ run "$R" "$R"
 check "12. a dropped file that is now a link: the run goes ahead" rc_is 0
 check "12. ... the link is kept and reported" out_has "keep     $RULES/old.md (no longer shipped; code-conventions never deletes a link"
 check "12. ... the link stays" test -L "$R/$RULES/old.md"
+check "12. ... the report says why" out_has "code-conventions never deletes one"
+check "12. ... and the record keeps its line" grep -q "^owned [0-9a-f]* $RULES/old.md\$" "$R/$REC"
+check "12. ... in order of path, among the shipped files" sh -c "grep '^owned ' '$R/$REC' | sort -c -k 3"
 check "12. ... and the file it leads to stays" grep -q '^A file of the project.$' "$R/keep.md"
 
 # A link at a rule file's own path.
@@ -668,6 +781,7 @@ run "$R" "$R"
 check "12. a temporary record hard-linked to the record: the run goes ahead" rc_is 0
 check "12. ... and leaves no temporary record behind" test ! -e "$R/$REC.tmp"
 check "12. ... and saves the whole record" grep -q " $RULES/general/naming.md\$" "$R/$REC"
+check "12. ... and does not report the temporary record as a file it never wrote" out_lacks "leave    $REC.tmp"
 
 # 13. --dry-run writes nothing.
 R=$TMP/r13
@@ -675,6 +789,7 @@ newrepo "$R"
 run "$R" --dry-run "$R"
 check "13. --dry-run exits 0" rc_is 0
 check "13. --dry-run prints the plan" out_has "write    $RULES/general/naming.md"
+check "13. --dry-run says it asks and writes nothing" out_has "Plan (dry run: nothing will be asked or written):"
 check "13. --dry-run says it wrote nothing" out_has "Dry run: nothing was written."
 check "13. --dry-run writes nothing" test ! -e "$R/.claude"
 run "$R" "$R"
@@ -730,6 +845,32 @@ git -C "$C5" tag -d v9.9.9 >/dev/null
 git -C "$C5" tag 'v9#odd'
 run_with "$C5/bin/code-conventions" "$R" "$R"
 check "15. a version that is not a plain word is recorded as unknown" grep -q '^version unknown$' "$R/$REC"
+git -C "$C5" tag -d 'v9#odd' >/dev/null
+git -C "$C5" tag v9.9.9
+git -C "$C5" config status.showUntrackedFiles no
+echo "An untracked file." >"$C5/untracked.txt"
+run_with "$C5/bin/code-conventions" "$R" "$R"
+check "15. the -dirty mark, even when the clone's git hides untracked files" grep -q '^version v9.9.9-dirty$' "$R/$REC"
+rm "$C5/untracked.txt"
+# A copy of the clone inside another repository records no version of it.
+O=$TMP/outer
+newrepo "$O"
+git -C "$O" tag v0.0.1-outer
+make_clone "$O/vendor/cc"
+R=$TMP/r15b
+newrepo "$R"
+run_with "$O/vendor/cc/bin/code-conventions" "$R" "$R"
+check "15. a copy of the clone inside another repository records the version unknown" grep -q '^version unknown$' "$R/$REC"
+check "15. ... and the commit unknown" grep -q '^commit unknown$' "$R/$REC"
+# A clone with no commit yet records no version either.
+C9=$TMP/clone-nocommit
+make_clone "$C9"
+git -c init.defaultBranch=main init -q "$C9"
+R=$TMP/r15c
+newrepo "$R"
+run_with "$C9/bin/code-conventions" "$R" "$R"
+check "15. a clone with no commit records the version unknown" grep -q '^version unknown$' "$R/$REC"
+check "15. ... and the commit unknown" grep -q '^commit unknown$' "$R/$REC"
 
 # 16. A project path with a space, reached through a link to the installer
 # and with the project defaulting to the current directory.
@@ -743,6 +884,16 @@ check "16. a path with a space: every file is installed" all_owned_installed "$R
 commit_all "$R"
 run_with "$TMP/bin/code-conventions" "$R"
 check "16. a path with a space: a second run leaves git status clean" is_clean "$R"
+C8=$TMP/clone-linked
+make_clone "$C8"
+mkdir -p "$TMP/tools/bin"
+ln -s ../../clone-linked/bin/code-conventions "$TMP/tools/bin/cc"
+R=$TMP/r16b
+newrepo "$R"
+run_with "$TMP/tools/bin/cc" "$R" "$R"
+check "16. through a relative link to the installer: exits 0" rc_is 0
+check "16. ... and installs from the clone the link leads to" out_has "from $C8"
+check "16. ... and every file is installed" all_owned_installed "$R" "$C8"
 
 # 17. An unreadable record stops the run with its own message.
 R=$TMP/r17
@@ -777,6 +928,7 @@ check "18. ... they are counted, a folder once" out_has "leave    3 entries whos
 check "18. ... and the report says how to list them" out_has "find $RULES .claude/code-conventions -name"
 check "18. ... nothing is written or deleted" test "$(tree_sum "$R")" = "$before"
 check "18. ... and no name is read as a path" out_lacks "leave    .claude"
+check "18. ... nothing below an odd name is read" out_lacks "inside.md"
 
 # 19. A file a version drops is deleted only when git tracks it.
 C6=$TMP/clone6
@@ -802,6 +954,8 @@ for r in "$R" "$R2"; do
   check "19. a dropped file that git does not track ($how): exits 0" rc_is 0
   check "19. ... it is kept" test -f "$r/$RULES/web-apps/theming.md"
   check "19. ... the plan says why" out_has "kept because git does not track it"
+  check "19. ... the report says what to do" out_has "could not be restored from git"
+  check "19. ... and it is not also reported as a file the installer never wrote" out_lacks "leave    $RULES/web-apps/theming.md"
   check "19. ... the record keeps its line" grep -q "^owned [0-9a-f]* $RULES/web-apps/theming.md\$" "$r/$REC"
   before=$(tree_sum "$r")
   run_with "$C6/bin/code-conventions" "$r" "$r"
@@ -828,6 +982,49 @@ run "$R" "$R"
 git -C "$R" config --unset core.fsmonitor
 check "20. a project with core.fsmonitor set: the run goes ahead" out_has "delete   $RULES/older.md"
 check "20. ... and the monitor never runs" test ! -e "$TMP/fsmonitor-ran"
+
+# 21. A file the record owns that is no longer shipped and already gone is
+# forgotten, once.
+R=$TMP/r21
+newrepo "$R"
+run "$R" "$R"
+echo "owned 0123456789abcdef0123456789abcdef01234567 $RULES/gone.md" >>"$R/$REC"
+commit_all "$R"
+run "$R" "$R"
+check "21. a dropped file already gone: exits 0" rc_is 0
+check "21. ... the plan says it is forgotten" out_has "forget   $RULES/gone.md (no longer shipped, and already gone)"
+check "21. ... and it leaves the record" not_recorded "$R" "$RULES/gone.md"
+commit_all "$R"
+run "$R" "$R"
+check "21. ... and the next run has nothing to do" out_has "nothing to do"
+
+# 22. A file or folder in the installed folders that cannot be read stops the
+# run.
+if [ "$(id -u)" -eq 0 ]; then
+  echo "SKIP: 22. unreadable files (running as root, which can read them anyway)"
+else
+  R=$TMP/r22a
+  newrepo "$R"
+  run "$R" "$R"
+  commit_all "$R"
+  chmod 000 "$R/$RULES/general/naming.md"
+  run "$R" "$R"
+  chmod 644 "$R/$RULES/general/naming.md"
+  check "22. an installed file that cannot be read stops the run" rc_is 1
+  check "22. ... and says why" out_has "cannot hash"
+  check "22. ... and nothing is written" is_clean "$R"
+  R=$TMP/r22b
+  newrepo "$R"
+  run "$R" "$R"
+  commit_all "$R"
+  mkdir "$R/$RULES/mine"
+  echo "Mine." >"$R/$RULES/mine/rule.md"
+  chmod 000 "$R/$RULES/mine"
+  run "$R" "$R"
+  chmod 755 "$R/$RULES/mine"
+  check "22. a folder in the rules folder that cannot be listed stops the run" rc_is 1
+  check "22. ... and says why" out_has "cannot list $RULES"
+fi
 
 echo
 echo "$PASSED passed, $FAILED failed (installer run with $SH)."

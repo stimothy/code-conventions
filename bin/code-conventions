@@ -31,13 +31,13 @@ nl='
 cr=$(printf '\r')
 # The two folders the installer manages, and the files it owns in them.
 RULES=.claude/rules/code-conventions
-HOME_DIR=.claude/code-conventions
-GUIDE=$HOME_DIR/README.md
+CC_DIR=.claude/code-conventions
+GUIDE=$CC_DIR/README.md
 # The guide's path in the clone's seed/, which mirrors the project's .claude/.
 GUIDE_IN_SEED=${GUIDE#.claude/}
-REC=$HOME_DIR/installed.txt
+REC=$CC_DIR/installed.txt
 # The new record is written here first, then moved over the record.
-REC_TMP=$HOME_DIR/installed.txt.tmp
+REC_TMP=$CC_DIR/installed.txt.tmp
 # A name the installer acts on holds only these characters.
 NAME_CHARS='A-Za-z0-9._-'
 REPLY=
@@ -160,8 +160,7 @@ check_seed() {
   die "the clone's seed is stale or its sources are not valid, so it is not installed. Nothing was written or deleted. Update the clone to a release, or run scripts/build-seed.sh there and commit seed/, and run code-conventions again."
 }
 
-# shipped_file FILE: stop unless FILE in the clone is a regular file. Its name
-# is already proven plain.
+# shipped_file FILE: stop unless FILE in the clone is a regular file.
 shipped_file() {
   if [ ! -f "$1" ] || [ -L "$1" ]; then
     die "the clone's $1 is missing or is not a regular file"
@@ -172,22 +171,26 @@ shipped_file() {
 # only from the clone: every file under seed/rules/code-conventions/ and the
 # guide seed/code-conventions/README.md, never anything else of seed/.
 list_shipped() {
+  # locate_clone has proven both folders there; none of them may be a link.
   for _d in seed seed/rules seed/rules/code-conventions seed/code-conventions; do
-    if [ -L "$C/$_d" ] || [ ! -d "$C/$_d" ]; then
-      die "the clone's $_d is a symbolic link or not a folder, so nothing is installed from it"
+    if [ -L "$C/$_d" ]; then
+      die "the clone's $_d is a symbolic link, so nothing is installed from it"
     fi
   done
   # The names are read one per line below, so every one must be proven plain
-  # first: a name with a newline could name another path.
-  _bad=$(cd -P -- "$C/seed/rules/code-conventions" &&
-    find . \( -type l -o -name "*[!$NAME_CHARS]*" -o \( ! -type d ! -type f \) \) -print) ||
+  # first: a name with a newline could name another path. One find marks each
+  # entry that is a symbolic link or anything else but a regular file or a
+  # folder, or whose name holds another character, with a line starting with
+  # "bad ", and prints every other regular file, starting with "./".
+  _s=$(cd -P -- "$C/seed/rules/code-conventions" &&
+    find . \( -name "*[!$NAME_CHARS]*" -o \( ! -type d ! -type f \) \) -exec printf 'bad %s\n' {} \; -o -type f -print) ||
     die "cannot list the clone's seed/rules/code-conventions/"
-  if [ -n "$_bad" ]; then
-    printf '%s\n' "$_bad" | sed -e 's|^\./||' -e 's/[^ -~]/?/g' -e 's|^|  seed/rules/code-conventions/|' >&2
-    die "the clone's seed/rules/code-conventions/ holds a symbolic link, something that is not a regular file, or a name with a character other than letters, digits, '.', '_' and '-', so nothing is installed from it"
-  fi
-  _s=$(cd -P -- "$C/seed/rules/code-conventions" && find . -type f) ||
-    die "cannot list the clone's seed/rules/code-conventions/"
+  case $nl$_s in
+    *"${nl}bad "*)
+      printf '%s\n' "$_s" | sed -n -e 's/[^ -~]/?/g' -e 's|^bad \./|  seed/rules/code-conventions/|p' >&2
+      die "the clone's seed/rules/code-conventions/ holds a symbolic link, something that is not a regular file, or a name with a character other than letters, digits, '.', '_' and '-', so nothing is installed from it"
+      ;;
+  esac
   OWNED=
   set -f
   _ifs=$IFS
@@ -197,9 +200,7 @@ list_shipped() {
   IFS=$_ifs
   set +f
   for _p in "$@"; do
-    _p=${_p#./}
-    shipped_file "$C/seed/rules/code-conventions/$_p"
-    OWNED=$OWNED$RULES/$_p$nl
+    OWNED=$OWNED$RULES/${_p#./}$nl
   done
   [ -n "$OWNED" ] || die "the clone's seed/rules/code-conventions/ holds no rule file"
   shipped_file "$C/seed/$GUIDE_IN_SEED"
@@ -297,7 +298,7 @@ check_folders() {
 # check_own_folders: stop unless each folder the installer manages in T is a
 # real folder or missing, never a symbolic link, wherever it leads.
 check_own_folders() {
-  for _d in .claude .claude/rules "$RULES" "$HOME_DIR"; do
+  for _d in .claude .claude/rules "$RULES" "$CC_DIR"; do
     if [ -L "$T/$_d" ]; then
       die "refusing to install: $_d is a symbolic link, and code-conventions installs only into real folders there. Nothing was written or deleted."
     fi
@@ -371,6 +372,12 @@ bad_record() {
   die "the install record $REC is not valid (line $1: $2). Nothing was written or deleted. Fix the record, or remove it, and run code-conventions again."
 }
 
+# newer_record LINE: stop, because the record holds a line this version does
+# not know, which a newer version of code-conventions may have written.
+newer_record() {
+  die "the install record $REC is not valid (line $1 is not a version, commit or owned line). A newer version of code-conventions may have written it, so update the clone, usually with git pull, and run code-conventions again. Nothing was written or deleted. If no newer version wrote it, fix the record, or remove it."
+}
+
 # crlf_record LINE: stop, because the record was checked out with Windows line
 # endings.
 crlf_record() {
@@ -419,7 +426,7 @@ read_record() {
         _paths=$_paths$_p$nl
         OLD_OWNED=$OLD_OWNED$_h' '$_p$nl
         ;;
-      *) bad_record "$_n" "it is not a version, commit or owned line" ;;
+      *) newer_record "$_n" ;;
     esac
   done <"$T/$REC"
   # An owned path that differs from a shipped path only by case could name
@@ -546,16 +553,13 @@ plan_retired() {
 plan_foreign() {
   ODD=0
   _list=
-  for _d in "$RULES" "$HOME_DIR"; do
+  for _d in "$RULES" "$CC_DIR"; do
     [ -d "$T/$_d" ] || continue
     # An entry whose name holds another character, such as a newline, is
-    # pruned with everything below it and only counted.
-    _odd=$(cd -P -- "$T/$_d" && find . -name "*[!$NAME_CHARS]*" -prune -exec printf 'x\n' \;) ||
-      die "cannot list $_d"
-    if [ -n "$_odd" ]; then
-      ODD=$((ODD + $(printf '%s\n' "$_odd" | wc -l)))
-    fi
-    _found=$(cd -P -- "$T/$_d" && find . -name "*[!$NAME_CHARS]*" -prune -o ! -type d -print) ||
+    # pruned with everything below it and only counted, as a line "odd".
+    # Every other entry that is not a folder is printed, starting with "./".
+    _found=$(cd -P -- "$T/$_d" &&
+      find . -name "*[!$NAME_CHARS]*" -prune -exec printf 'odd\n' \; -o ! -type d -print) ||
       die "cannot list $_d"
     set -f
     _ifs=$IFS
@@ -565,6 +569,10 @@ plan_foreign() {
     IFS=$_ifs
     set +f
     for _p in "$@"; do
+      if [ "$_p" = odd ]; then
+        ODD=$((ODD + 1))
+        continue
+      fi
       _p=$_d/${_p#./}
       case $_p in
         "$REC" | "$REC_TMP") continue ;;
@@ -876,15 +884,18 @@ print_report() {
   fi
   if [ "$ODD" -gt 0 ]; then
     say ""
-    say "Left as they are: $ODD entries in $RULES/ or $HOME_DIR/ have names"
+    say "Left as they are: $ODD entries in $RULES/ or $CC_DIR/ have names"
     say "with characters other than letters, digits, '.', '_' and '-'. code-conventions"
     say "never installed them. List them with:"
-    say "  find $RULES $HOME_DIR -name '*[!$NAME_CHARS]*'"
+    say "  find $RULES $CC_DIR -name '*[!$NAME_CHARS]*'"
   fi
 }
 
 install() {
   check_target "$1"
+  # This repository does not install the conventions on itself.
+  [ "$T" != "$C" ] ||
+    die "refusing to install into $T, which is the clone of the code conventions that code-conventions runs from; the clone does not install them on itself. Run code-conventions at the top of another project, or give that project's path. Nothing was written or deleted."
   check_seed
   list_shipped
   clone_version
