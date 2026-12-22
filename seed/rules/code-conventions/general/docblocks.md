@@ -40,7 +40,7 @@ export const SESSION_TIMEOUT_MINUTES = 30;
 
 ## Say what the signature cannot
 
-Say in the docblock what the signature cannot: the purpose, the errors the code can raise and any side effects. Do not merely repeat names and types. Leave out errors and side effects where there are none.
+Say in the docblock what the signature cannot: the purpose, the errors the code can raise and any side effects. Do not merely repeat names and types. In plain JavaScript, whose signatures have no types, the JSDoc states the types of parameters, properties and return values, as [Types](types.md#be-explicit-about-types) says. Leave out errors and side effects where there are none.
 
 The reader already sees the names and types, so a docblock that only repeats them adds nothing. An error or a side effect that is not mentioned surprises whoever uses the code.
 
@@ -57,6 +57,23 @@ Good, in TypeScript:
  * @throws {@link SessionExpiredError} if the session has timed out.
  */
 export async function getUser(sessionId: string): Promise<User> {
+  // ...
+}
+```
+
+Good, in plain JavaScript, where the JSDoc states the types:
+
+```javascript
+/**
+ * Loads the signed-in user for a request and keeps their session alive.
+ *
+ * Restarts the session's idle timeout.
+ *
+ * @param {string} sessionId - The value of the session cookie.
+ * @returns {Promise<User>} The user who owns the session.
+ * @throws {SessionExpiredError} If the session has timed out.
+ */
+export async function getUser(sessionId) {
   // ...
 }
 ```
