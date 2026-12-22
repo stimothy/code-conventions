@@ -3,7 +3,7 @@ id: "0005"
 title: Rule files
 description: "How the conventions become Claude Code rule files in a committed seed/: the scope list and where each convention loads, the generator and its check, and what keeps the seed current."
 createdAt: 2026-12-21T22:41:14Z
-updatedAt: 2026-12-21T23:36:41Z
+updatedAt: 2026-12-22T00:13:58Z
 ---
 
 # Rule files
@@ -107,7 +107,13 @@ Two facts about Claude Code are not confirmed: whether it matches globs with reg
 
 The generator reads the names under `seed/rules/` one per line and removes the files that have no source by those names. A name holding a newline could then name another path, and a symbolic link could lead out of the repository, so in both modes the generator compares and removes nothing while either is there, and such a file is removed by hand.
 
-The installed folder holds the conventions without their guide, so a relative link in a convention must lead to another convention. A link to `conventions/README.md`, to a file outside `conventions/` or to a file that does not exist fails the check, and so does an absolute path. Links to other sites, links to a heading of the same file, and text in code blocks and code spans are not checked. The check reads the file line by line, and it reads only inline links, whose target ends at the first space, tab or closing parenthesis, and reference definitions written on one line. It does not read raw HTML such as `<a href>`, a link split over two lines, a target with spaces inside the parentheses, a reference definition inside a quote or a list item, or a link after an escaped backtick. A reviewer checks such links by eye. A link into another subject fails because a project that leaves that subject out would get a broken link. `general` cannot be left out, so a link into it is always safe. The check looks at the file a link leads to, not at the heading it names.
+The installed folder holds the conventions without their guide, so a relative link in a convention must lead to another convention. A link to `conventions/README.md`, to a file outside `conventions/` or to a file that does not exist fails the check, and so does an absolute path. Links to other sites, links to a heading of the same file, and text in code blocks and code spans are not checked. The check reads the file line by line, and it reads only inline links, whose target ends at the first space, tab or closing parenthesis, and reference definitions written on one line. It does not read raw HTML such as `<a href>`, a link split over two lines, a target with spaces inside the parentheses, or a reference definition inside a quote or a list item. A reviewer checks such links by eye.
+
+Where the check cannot tell code from text, it reads the text as text, so that no link a renderer would show is skipped, and an example link may then fail the check wrongly:
+
+- A code span runs from a run of backticks to the next run of the same length on the same line. A backtick after a backslash opens none, and a run with no closing run on its line stays text.
+- A fence opens on a line indented at most three spaces, so a fence indented more deeply, such as one in a nested list item, is read as text, and a link in it is checked. Write such an example in a code span or less deeply indented. A backtick fence whose info string holds a backtick is not a fence.
+- A fence ends at its closing line, which may be indented up to three spaces more than its opening line, or at the first line indented less than its opening line, which ends the list item it is in. A link into another subject fails because a project that leaves that subject out would get a broken link. `general` cannot be left out, so a link into it is always safe. The check looks at the file a link leads to, not at the heading it names.
 
 ### Line endings
 

@@ -436,6 +436,89 @@ check "a link after a closed code block is still checked" \
   fails_with "$F" "conventions/general/always.md:10: the link to ../README.md does not lead to a convention"
 
 F=$(built)
+cat >>"$F/conventions/web/other.md" <<'END'
+
+Write ``[guide](../README.md)`` and `` a`[guide](../README.md)`b `` in prose.
+END
+run "$F"
+check "a link inside a code span of two backticks is not checked" rc_is 0
+
+F=$(built)
+cat >>"$F/conventions/web/other.md" <<'END'
+
+A \` and [queries](../data/queries.md) and `.
+END
+check "an escaped backtick opens no code span, so the link after it is checked" \
+  fails_with "$F" "conventions/web/other.md:5: the link to ../data/queries.md goes into the subject data"
+
+F=$(built)
+cat >>"$F/conventions/web/other.md" <<'END'
+
+A `` [queries](../data/queries.md) ` here.
+END
+check "backtick runs of different lengths open no code span, so the link is checked" \
+  fails_with "$F" "conventions/web/other.md:5: the link to ../data/queries.md goes into the subject data"
+
+F=$(built)
+cat >>"$F/conventions/web/other.md" <<'END'
+
+- An item.
+
+  ```text
+  code
+
+Then [queries](../data/queries.md).
+END
+check "a fence in a list item ends with the item, so a link after it is checked" \
+  fails_with "$F" "conventions/web/other.md:10: the link to ../data/queries.md goes into the subject data"
+
+F=$(built)
+cat >>"$F/conventions/web/other.md" <<'END'
+
+- An item.
+
+  ```text
+     ```
+  [queries](../data/queries.md)
+END
+check "a closing fence indented up to three spaces more than its opening ends the fence" \
+  fails_with "$F" "conventions/web/other.md:9: the link to ../data/queries.md goes into the subject data"
+
+F=$(built)
+cat >>"$F/conventions/web/other.md" <<'END'
+
+``` info`string
+[queries](../data/queries.md)
+END
+check "a backtick fence whose info string holds a backtick is no fence, so the link is checked" \
+  fails_with "$F" "conventions/web/other.md:6: the link to ../data/queries.md goes into the subject data"
+
+F=$(built)
+cat >>"$F/conventions/web/other.md" <<'END'
+
+Text
+    ```
+    [queries](../data/queries.md)
+    ```
+END
+check "a fence line indented four spaces is no fence, so the link after it is checked" \
+  fails_with "$F" "conventions/web/other.md:7: the link to ../data/queries.md goes into the subject data"
+
+F=$(built)
+cat >>"$F/conventions/web/other.md" <<'END'
+
+~~~markdown
+- An item.
+
+      ~~~
+      [guide](../README.md)
+      ~~~
+~~~
+END
+run "$F"
+check "a fence line indented more than three spaces past the opening does not close the fence" rc_is 0
+
+F=$(built)
 echo "See [always](/general/always.md)." >>"$F/conventions/web/other.md"
 check "an absolute link fails" fails_with "$F" "the link to /general/always.md is an absolute path"
 

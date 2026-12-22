@@ -233,6 +233,31 @@ END {
 while IFS= read -r c; do
   awk -v src="$c" -v known="$TMP/conventions" '
 function bad(t, msg) { print "conventions/" src ":" FNR ": the link to " t " " msg }
+# strip_spans S: S without its code spans. A span runs from a run of n
+# backticks to the next run of exactly n. A backtick after a backslash opens
+# none, and a run with no closing run on the same line stays as text, so that
+# nothing is removed that a renderer might show as a link.
+function strip_spans(s,   out, i, n, j, m, found) {
+  out = ""
+  i = 1
+  while (i <= length(s)) {
+    if (substr(s, i, 1) == "\\") { out = out substr(s, i, 2); i += 2; continue }
+    if (substr(s, i, 1) != "`") { out = out substr(s, i, 1); i++; continue }
+    n = 0
+    while (substr(s, i + n, 1) == "`") n++
+    found = 0
+    for (j = i + n; j <= length(s); j += m) {
+      m = 1
+      if (substr(s, j, 1) != "`") continue
+      m = 0
+      while (substr(s, j + m, 1) == "`") m++
+      if (m == n) { found = 1; break }
+    }
+    if (found) i = j + n
+    else { out = out substr(s, i, n); i += n }
+  }
+  return out
+}
 function check(t,   path, n, parts, sp, stack, i, p, resolved, into) {
   if (t == "" || t ~ /^[A-Za-z][A-Za-z0-9+.-]*:/ || t ~ /^\/\//) return
   path = t
@@ -276,21 +301,35 @@ BEGIN {
     print "conventions/" src ":1: starts with front matter; a convention holds none, because the scope list gives its paths"
     next
   }
+  # A fence ends at its closing line, which a list item may indent up to
+  # three spaces more than its opening line, or at a line indented less than
+  # its opening line, which ends the list item the fence is in. Ending it too
+  # early only checks more.
   if (fence != "") {
-    t = line
-    sub(/^ ? ? ?/, "", t)
+    match(line, /^[ \t]*/)
+    indent = RLENGTH
+    t = substr(line, indent + 1)
     sub(/[ \t]+$/, "", t)
-    if (length(t) >= flen && t ~ (fence == "`" ? "^`+$" : "^~+$")) fence = ""
-    next
+    if (t != "" && indent < findent) fence = ""
+    else {
+      if (indent <= findent + 3 && length(t) >= flen && t ~ (fence == "`" ? "^`+$" : "^~+$")) fence = ""
+      next
+    }
   }
+  # A fence opens on a line indented at most three spaces. A backtick fence
+  # whose info string holds a backtick is not one.
   if (match(line, /^ ? ? ?(```+|~~~+)/)) {
     f = substr(line, RSTART, RLENGTH)
-    gsub(/ /, "", f)
-    fence = substr(f, 1, 1)
-    flen = length(f)
-    next
+    if (!(f ~ /`/ && substr(line, RSTART + RLENGTH) ~ /`/)) {
+      findent = length(f)
+      gsub(/ /, "", f)
+      findent -= length(f)
+      fence = substr(f, 1, 1)
+      flen = length(f)
+      next
+    }
   }
-  gsub(/`[^`]*`/, "", line)
+  line = strip_spans(line)
   if (match(line, /^ ? ? ?\[[^]]+\]:[ \t]*/)) {
     t = substr(line, RSTART + RLENGTH)
     sub(/[ \t].*/, "", t)
