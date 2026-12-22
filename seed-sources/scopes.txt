@@ -27,6 +27,7 @@ general/testing.md always
 # How code is written inside a file.
 general/data-objects.md @source-files
 general/docblocks.md @source-files
+general/error-handling.md @source-files
 general/file-layout.md @source-files
 general/types.md @source-files
 general/test-structure.md @source-files
