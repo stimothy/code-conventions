@@ -3,7 +3,7 @@ id: "0005"
 title: Rule files
 description: "How the conventions become Claude Code rule files in a committed seed/: the scope list and where each convention loads, the generator and its check, and what keeps the seed current."
 createdAt: 2026-12-21T22:41:14Z
-updatedAt: 2026-12-22T00:13:58Z
+updatedAt: 2026-12-22T00:38:21Z
 ---
 
 # Rule files
@@ -109,11 +109,12 @@ The generator reads the names under `seed/rules/` one per line and removes the f
 
 The installed folder holds the conventions without their guide, so a relative link in a convention must lead to another convention. A link to `conventions/README.md`, to a file outside `conventions/` or to a file that does not exist fails the check, and so does an absolute path. Links to other sites, links to a heading of the same file, and text in code blocks and code spans are not checked. The check reads the file line by line, and it reads only inline links, whose target ends at the first space, tab or closing parenthesis, and reference definitions written on one line. It does not read raw HTML such as `<a href>`, a link split over two lines, a target with spaces inside the parentheses, or a reference definition inside a quote or a list item. A reviewer checks such links by eye.
 
-Where the check cannot tell code from text, it reads the text as text, so that no link a renderer would show is skipped, and an example link may then fail the check wrongly:
+The check tells code from text as follows:
 
-- A code span runs from a run of backticks to the next run of the same length on the same line. A backtick after a backslash opens none, and a run with no closing run on its line stays text.
-- A fence opens on a line indented at most three spaces, so a fence indented more deeply, such as one in a nested list item, is read as text, and a link in it is checked. Write such an example in a code span or less deeply indented. A backtick fence whose info string holds a backtick is not a fence.
-- A fence ends at its closing line, which may be indented up to three spaces more than its opening line, or at the first line indented less than its opening line, which ends the list item it is in.
+- On one line, a code span runs from a run of backticks to the next run of the same length. A backtick after a backslash opens none, and a run with no closing run on its line stays text, so on one line the check reads as text whatever it cannot place in a span.
+- A fence opens on a line indented at most three spaces that starts with three or more backticks or tildes. A backtick fence whose info string holds a backtick is not a fence. The fence closes on a line indented at most three spaces that holds only a run of the same character, at least as long as the opening run.
+
+The check follows fences only as lines at the top level of the file. Inside a list item or a quote it can take code for text and fail on an example link, such as one in a fence indented four spaces or more. It can also take text for code and skip a real link, such as after a fence that is opened on a list marker line, closed deeper than three spaces, or never closed before its list item ends. A code span that continues over a line break is not seen, so on the next line the check can pair the backticks differently from a renderer, and then fail on an example link or skip a real one. A reviewer checks the links in such places by eye, and an example link in a convention is written in a code span on one line or in a fence at the top level.
 
 A link into another subject fails because a project that leaves that subject out would get a broken link. `general` cannot be left out, so a link into it is always safe. The check looks at the file a link leads to, not at the heading it names.
 

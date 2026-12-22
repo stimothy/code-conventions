@@ -236,7 +236,7 @@ function bad(t, msg) { print "conventions/" src ":" FNR ": the link to " t " " m
 # strip_spans S: S without its code spans. A span runs from a run of n
 # backticks to the next run of exactly n. A backtick after a backslash opens
 # none, and a run with no closing run on the same line stays as text, so that
-# nothing is removed that a renderer might show as a link.
+# on one line no more is removed than a renderer would treat as code.
 function strip_spans(s,   out, i, n, j, m, found) {
   out = ""
   i = 1
@@ -301,29 +301,19 @@ BEGIN {
     print "conventions/" src ":1: starts with front matter; a convention holds none, because the scope list gives its paths"
     next
   }
-  # A fence ends at its closing line, which a list item may indent up to
-  # three spaces more than its opening line, or at a line indented less than
-  # its opening line, which ends the list item the fence is in. Ending it too
-  # early only checks more.
   if (fence != "") {
-    match(line, /^[ \t]*/)
-    indent = RLENGTH
-    t = substr(line, indent + 1)
+    t = line
+    sub(/^ ? ? ?/, "", t)
     sub(/[ \t]+$/, "", t)
-    if (t != "" && indent < findent) fence = ""
-    else {
-      if (indent <= findent + 3 && length(t) >= flen && t ~ (fence == "`" ? "^`+$" : "^~+$")) fence = ""
-      next
-    }
+    if (length(t) >= flen && t ~ (fence == "`" ? "^`+$" : "^~+$")) fence = ""
+    next
   }
   # A fence opens on a line indented at most three spaces. A backtick fence
   # whose info string holds a backtick is not one.
   if (match(line, /^ ? ? ?(```+|~~~+)/)) {
     f = substr(line, RSTART, RLENGTH)
     if (!(f ~ /`/ && substr(line, RSTART + RLENGTH) ~ /`/)) {
-      findent = length(f)
       gsub(/ /, "", f)
-      findent -= length(f)
       fence = substr(f, 1, 1)
       flen = length(f)
       next
