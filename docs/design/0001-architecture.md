@@ -3,7 +3,7 @@ id: "0001"
 title: Architecture
 description: "What the project is, the parts it is made of and how a convention gets from the Commander's words into a release. Start here."
 createdAt: 2026-12-21T05:09:05Z
-updatedAt: 2026-12-22T00:04:41Z
+updatedAt: 2026-12-22T03:13:50Z
 ---
 
 # Architecture
@@ -42,7 +42,7 @@ The rules the agents follow on the way, including which release label a change t
 
 ## Use in other projects
 
-Other projects take in the conventions as Claude Code rule files ([D0031](../decisions/2026-12-21.md#d0031-install-the-conventions-as-rule-files)). A person clones this repository and runs `bin/code-conventions` at the top of a project, which copies `seed/rules/code-conventions/` into the project's `.claude/rules/code-conventions/` and the guide `seed/code-conventions/README.md` into `.claude/code-conventions/`, and records what it installed in `.claude/code-conventions/installed.txt`. Running it again after updating the clone updates the project. The [README](../../README.md#using-the-conventions-in-a-project) shows the commands, and [Installer](0006-installer.md) describes how it decides each file and what it refuses. This repository does not install the conventions on itself ([D0036](../decisions/2026-12-21.md#d0036-installer-details)).
+Other projects take in the conventions as Claude Code rule files ([D0031](../decisions/2026-12-21.md#d0031-install-the-conventions-as-rule-files)). A person clones this repository and runs `bin/code-conventions` at the top of a project, which copies `seed/rules/code-conventions/` into the project's `.claude/rules/code-conventions/` and the guide `seed/code-conventions/README.md` into `.claude/code-conventions/`, and records what it installed in `.claude/code-conventions/installed.txt`. Running it again after updating the clone updates the project. A project can leave a subject out with `--without`, such as `databases` when it has no database, and the record keeps the choice ([D0034](../decisions/2026-12-21.md#d0034-a-project-leaves-subjects-out)). The [README](../../README.md#using-the-conventions-in-a-project) shows the commands, and [Installer](0006-installer.md) describes how it decides each file and what it refuses. This repository does not install the conventions on itself ([D0036](../decisions/2026-12-21.md#d0036-installer-details)).
 
 The diagram shows how a convention reaches a project.
 

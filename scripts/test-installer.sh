@@ -147,6 +147,20 @@ all_owned_installed() {
   done
 }
 
+# others_installed DIR SUBJECT [CLONE]: every file CLONE ships outside
+# SUBJECT is in DIR, as it is in CLONE, and recorded.
+others_installed() {
+  for _p in $(owned_of "${3:-$CLONE}"); do
+    case $_p in
+      "$RULES/$2"/*) ;;
+      *)
+        cmp -s "$(src_of "$_p" "${3:-}")" "$1/$_p" || return 1
+        grep -q "^owned [0-9a-f]* $_p\$" "$1/$REC" || return 1
+        ;;
+    esac
+  done
+}
+
 recorded_hash() { sed -n "s|^owned \([0-9a-f]*\) $2\$|\1|p" "$1/$REC"; }
 not_recorded() { ! grep -q " $2\$" "$1/$REC"; }
 # tree_sum DIR: print a checksum of every file and link in DIR outside .git.
@@ -175,6 +189,11 @@ check "1. the record has a version line" grep -q '^version [A-Za-z0-9._+-]*$' "$
 check "1. the record holds only comments, version, commit and owned lines" test -z "$(grep -v -e '^#' -e '^version ' -e '^commit ' -e '^owned ' "$R/$REC")"
 check "1. the plan says it is a first install" out_has "this is a first install"
 check "1. a first install leaves no temporary record behind" test ! -e "$R/$REC.tmp"
+check "1. a first install announces each subject but general" out_has "new      subject databases, installed by default; leave it out with --without databases"
+check "1. ... with the globs of its rules" out_has "             databases/queries.md loads for **/*.{ts,"
+check "1. ... and each other subject" out_has "new      subject web-apps, installed by default; leave it out with --without web-apps"
+check "1. ... but not general, which cannot be left out" out_lacks "new      subject general"
+check "1. the record leaves no subject out" test -z "$(grep '^without' "$R/$REC")"
 
 # 2. A second run changes nothing.
 commit_all "$R"
@@ -184,6 +203,7 @@ check "2. a second run leaves git status clean" is_clean "$R"
 check "2. a second run says there is nothing to do" out_has "nothing to do"
 check "2. a second run does not rewrite the record" out_lacks "record   $REC"
 check "2. a second run says that nothing changed" out_has "Done. Nothing changed."
+check "2. a second run announces no subject, as the record owns files of each" out_lacks "new      subject"
 
 # 3. An update after a convention changed, one was removed and a subject was
 # removed, from a clone that is not a git checkout.
@@ -231,7 +251,7 @@ run_with "$C2/bin/code-conventions" "$R2" "$R2"
 check "3. a removed rule file that was edited is kept" grep -q '^A local edit.$' "$R2/$RULES/web-apps/theming.md"
 check "3. ... and reported" out_has "keep     $RULES/web-apps/theming.md (no longer shipped, but edited"
 check "3. ... and not also as a file the installer never wrote" out_lacks "leave    $RULES/web-apps/theming.md"
-check "3. ... and the report says it is still recorded" out_has "Kept, though this version no longer ships them, because they were edited"
+check "3. ... and the report says it is still recorded" out_has "Kept, though code-conventions no longer installs them, because they were edited"
 check "3. ... and it stays in the record" grep -q "^owned [0-9a-f]* $RULES/web-apps/theming.md\$" "$R2/$REC"
 check "3. ... and the record's owned lines stay in order of path" sh -c "grep '^owned ' '$R2/$REC' | sort -c -k 3"
 check "3. ... and its folder stays" test -d "$R2/$RULES/web-apps"
@@ -404,8 +424,17 @@ bad_record "a settings file" "owned $h_settings .claude/settings.json"
 bad_record "a path with a space" "owned $h_local $RULES/general/a b.md"
 bad_record "an unknown line" "delete README.md"
 check "9. ... and says to update the clone" out_has "update the clone"
-bad_record "a without line, which a newer version writes" "without databases"
-check "9. ... and says to update the clone" out_has "update the clone"
+bad_record "a without line with no subject" "without "
+check "9. ... and says the subject is not a plain name" out_has "the subject is not a plain name"
+bad_record "a without line with a path" "without ../general"
+bad_record "a without line naming a rule file" "without general/naming.md"
+bad_record "a without line with a space" "without data bases"
+bad_record "a without line starting with a dot" "without .claude"
+bad_record "a without line that leaves general out" "without general"
+check "9. ... and says general cannot be left out" out_has "general cannot be left out"
+bad_record "a subject left out twice" "without databases${nl}without databases"
+check "9. ... and says it is listed twice" out_has "the subject is listed twice"
+bad_record "a path of a subject left out that differs from a shipped one only by case" "without databases${nl}owned $h_local $RULES/databases/Queries.md"
 bad_record "an empty version" "version "
 bad_record "a War Table seed line" "seed docs/README.md"
 bad_record "a path listed twice" "$(grep "^owned .* $RULES/general/types.md\$" "$TMP/good-record")"
@@ -424,6 +453,19 @@ check "9. ... and does not suggest removing the record" out_lacks "remove it"
 git -C "$R" checkout -q -- .
 run "$R" "$R"
 check "9. the good record still works" out_has "Done. Nothing changed."
+# A without line for a subject this version does not ship is valid and kept,
+# and leaves nothing else out, whatever it names.
+for s in old-subject overview.md Databases; do
+  { cat "$TMP/good-record" && echo "without $s"; } >"$R/$REC"
+  rm "$R/$RULES/general/naming.md"
+  run "$R" "$R"
+  check "9. a without line for $s, a subject this version does not ship: exits 0" rc_is 0
+  check "9. ... it is reported" out_has "without  $s (the record leaves it out; this version has no such subject, and the record keeps it)"
+  check "9. ... it stays in the record" grep -q "^without $s\$" "$R/$REC"
+  check "9. ... and it leaves nothing out" all_owned_installed "$R"
+  check "9. ... and nothing is deleted" test -f "$TMP/sentinel.md" -a -f "$R/README.md" -a -f "$R/.claude/rules/code-conventions-local.md" -a -f "$R/.claude/rules/documentation.md" -a -f "$R/.claude/code-conventions/notes.md" -a -f "$R/.claude/settings.json"
+  git -C "$R" checkout -q -- .
+done
 # A record whose last line has no newline is read whole.
 printf '%s' "$(cat "$TMP/good-record")" >"$R/$REC"
 run "$R" "$R"
@@ -513,7 +555,39 @@ check "10. an empty project path is a usage error" rc_is 2
 check "10. ... by name" out_has "the project path is empty"
 run "$R" --help
 check "10. --help exits 0" rc_is 0
-check "10. ... and prints the usage" out_has "code-conventions [--dry-run] [<project>]"
+check "10. ... and prints the usage" out_has "code-conventions [--dry-run] [--without <subject>]... [--with <subject>]..."
+check "10. ... and nothing is written" test ! -e "$R/.claude"
+# usage_refused LABEL TEXT ARGS...: a run with ARGS and the project is a usage
+# error that says TEXT and writes nothing.
+usage_refused() {
+  _label=$1
+  _text=$2
+  shift 2
+  run "$R" "$@" "$R"
+  check "10. $_label is a usage error" rc_is 2
+  check "10. ... and says why" out_has "$_text"
+  check "10. ... and nothing is written" test ! -e "$R/.claude"
+}
+usage_refused "--without general" "general cannot be left out" --without general
+usage_refused "--without general with --dry-run" "general cannot be left out" --dry-run --without general
+subjects=$(cd "$CLONE/seed/rules/code-conventions" && for d in */; do printf '%s\n' "${d%/}"; done | LC_ALL=C sort | tr '\n' ' ')
+usage_refused "--without a subject the clone does not have" "this version of the code conventions has no subject nosuch; its subjects are: ${subjects% }" --without nosuch
+usage_refused "--with a subject the clone does not have" "has no subject nosuch" --with nosuch
+usage_refused "the same subject given to --without and --with" "databases is given to both --without and --with" --without databases --with databases
+usage_refused "the same subject given to --with and --without" "databases is given to both --without and --with" --with databases --without web-apps --without databases
+usage_refused "an empty subject" "the subject given to --without is not a plain name" --without ""
+usage_refused "a subject with a space" "is not a plain name" --without "data bases"
+usage_refused "a subject with a slash" "is not a plain name" --without ../databases
+usage_refused "a subject starting with a dot" "is not a plain name" --without .databases
+usage_refused "a subject starting with a dash" "is not a plain name" --without -databases
+usage_refused "a subject with a newline" "is not a plain name" --without "data${nl}bases"
+usage_refused "--with a subject that is not a plain name" "the subject given to --with is not a plain name" --with ../databases
+run "$R" --without
+check "10. --without with no subject is a usage error" rc_is 2
+check "10. ... and says why" out_has "--without needs a subject"
+run "$R" "$R" --with
+check "10. --with with no subject is a usage error" rc_is 2
+check "10. ... and says why" out_has "--with needs a subject"
 check "10. ... and nothing is written" test ! -e "$R/.claude"
 
 # 11. A clone the installer will not install from.
@@ -568,6 +642,10 @@ mv "$C4/rules-folder" "$C4/seed/rules/code-conventions"
 mkfifo "$C4/seed/rules/code-conventions/general/pipe.md"
 seed_refused "a FIFO" "holds a symbolic link"
 rm "$C4/seed/rules/code-conventions/general/pipe.md"
+mkdir "$C4/seed/rules/code-conventions/-x"
+echo "A rule." >"$C4/seed/rules/code-conventions/-x/rule.md"
+seed_refused "a subject whose name starts with a dash" "seed/rules/code-conventions/-x is not a plain subject name"
+rm -r "$C4/seed/rules/code-conventions/-x"
 # link_seed_folder DIR: replace the clone's DIR with a link to a copy of it,
 # check the run is refused, and put DIR back.
 link_seed_folder() {
@@ -1106,6 +1184,198 @@ for f in rules/code-conventions/general/naming.md code-conventions/README.md; do
     check "25. ... and writes nothing" test "$(tree_sum "$R")" = "$before"
   done
 done
+
+# 26. Subjects left out with --without and brought back with --with, and the
+# announcement of a new subject.
+R=$TMP/r26a
+newrepo "$R"
+run "$R" --without databases "$R"
+check "26. a first install with --without databases: exits 0" rc_is 0
+check "26. ... the subject is not installed" test ! -e "$R/$RULES/databases"
+check "26. ... every other file is installed" others_installed "$R" databases
+check "26. ... the plan says it is left out from now on" out_has "without  databases (left out from now on; bring it back with --with databases)"
+check "26. ... and does not announce it" out_lacks "new      subject databases"
+check "26. ... but announces the other subject" out_has "new      subject web-apps"
+check "26. ... the record leaves it out" grep -q '^without databases$' "$R/$REC"
+check "26. ... in a line between the commit and the owned lines" test "$(grep -v '^#' "$R/$REC" | sed -n 3p)" = "without databases"
+check "26. ... and owns none of its files" not_recorded "$R" "$RULES/databases/queries.md"
+commit_all "$R"
+run "$R" "$R"
+check "26. a plain re-run keeps the subject out" test ! -e "$R/$RULES/databases"
+check "26. ... says so" out_has "without  databases (left out; bring it back with --with databases)"
+check "26. ... announces no subject" out_lacks "new      subject"
+check "26. ... changes nothing" out_has "Done. Nothing changed."
+check "26. ... and the record still leaves it out" grep -q '^without databases$' "$R/$REC"
+check "26. ... and does not bring it back" out_lacks "with     databases"
+run "$R" --without databases "$R"
+check "26. --without a subject already left out: exits 0" rc_is 0
+check "26. ... the record leaves it out once" test "$(grep -c '^without databases$' "$R/$REC")" -eq 1
+check "26. ... and changes nothing" out_has "Done. Nothing changed."
+run "$R" "$R"
+check "26. ... and the next plain run changes nothing" out_has "Done. Nothing changed."
+run "$R" --with web-apps "$R"
+check "26. --with a subject that is not left out changes nothing" out_has "Done. Nothing changed."
+before=$(tree_sum "$R")
+run "$R" --dry-run --with databases "$R"
+check "26. --dry-run --with databases: exits 0" rc_is 0
+check "26. ... the plan brings it back" out_has "with     databases (brought back)"
+check "26. ... and writes its rule" out_has "write    $RULES/databases/queries.md"
+check "26. ... without announcing it" out_lacks "new      subject databases"
+check "26. ... and changes nothing" test "$(tree_sum "$R")" = "$before"
+run "$R" --with databases "$R"
+check "26. --with databases: exits 0" rc_is 0
+check "26. ... installs the subject" all_owned_installed "$R"
+check "26. ... and the record no longer leaves it out" test -z "$(grep '^without' "$R/$REC")"
+commit_all "$R"
+run "$R" "$R"
+check "26. ... and the next run changes nothing" out_has "Done. Nothing changed."
+
+# A subject left out later: its files are handled as files no longer shipped.
+R=$TMP/r26b
+newrepo "$R"
+run "$R" "$R"
+commit_all "$R"
+echo "A local edit." >>"$R/$RULES/web-apps/theming.md"
+git -C "$R" add -A
+git -C "$R" rm -q --cached "$RULES/web-apps/testing.md"
+git -C "$R" -c commit.gpgsign=false commit -q -m test
+before=$(tree_sum "$R")
+run "$R" --dry-run --without web-apps "$R"
+check "26. --dry-run --without web-apps on an installed project: exits 0" rc_is 0
+check "26. ... the plan deletes its unchanged, tracked file" out_has "delete   $RULES/web-apps/components.md (its subject web-apps is left out, and unchanged since it was installed)"
+check "26. ... and changes nothing" test "$(tree_sum "$R")" = "$before"
+run "$R" --without web-apps "$R"
+check "26. --without web-apps on an installed project: exits 0" rc_is 0
+check "26. ... an unchanged, tracked file of it is deleted" test ! -e "$R/$RULES/web-apps/components.md"
+check "26. ... and leaves the record" not_recorded "$R" "$RULES/web-apps/components.md"
+check "26. ... an edited file of it is kept" grep -q '^A local edit.$' "$R/$RULES/web-apps/theming.md"
+check "26. ... and reported" out_has "keep     $RULES/web-apps/theming.md (its subject web-apps is left out, but edited since it was installed)"
+check "26. ... an untracked file of it is kept" cmp -s "$CLONE/seed/rules/code-conventions/web-apps/testing.md" "$R/$RULES/web-apps/testing.md"
+check "26. ... and reported" out_has "keep     $RULES/web-apps/testing.md (its subject web-apps is left out; kept because git does not track it"
+check "26. ... the report says code-conventions no longer installs them" out_has "Kept, though code-conventions no longer installs them, because they were edited"
+check "26. ... both stay in the record" sh -c "grep -q ' $RULES/web-apps/theming.md\$' '$R/$REC' && grep -q ' $RULES/web-apps/testing.md\$' '$R/$REC'"
+check "26. ... which leaves the subject out" grep -q '^without web-apps$' "$R/$REC"
+check "26. ... and the other subjects stay installed" others_installed "$R" web-apps
+cp "$CLONE/seed/rules/code-conventions/web-apps/components.md" "$R/$RULES/web-apps/components.md"
+commit_all "$R"
+run "$R" "$R"
+check "26. a file put back into a subject left out is left as it is" test -f "$R/$RULES/web-apps/components.md"
+check "26. ... and reported" out_has "leave    $RULES/web-apps/components.md (code-conventions did not install it, and its subject web-apps is left out)"
+check "26. ... the untracked file, now tracked, is deleted" test ! -e "$R/$RULES/web-apps/testing.md"
+check "26. ... and the plan says so" out_has "delete   $RULES/web-apps/testing.md (its subject web-apps is left out"
+commit_all "$R"
+run "$R" --with web-apps "$R"
+check "26. --with web-apps after it was left out: exits 0" rc_is 0
+check "26. ... the plan brings it back" out_has "with     web-apps (brought back)"
+check "26. ... the copy identical to this version is adopted" out_has "adopt    $RULES/web-apps/components.md"
+check "26. ... the edited file is kept and reported" out_has "ask      $RULES/web-apps/theming.md (edited since it was installed"
+check "26. ... the deleted file is written again" cmp -s "$CLONE/seed/rules/code-conventions/web-apps/testing.md" "$R/$RULES/web-apps/testing.md"
+check "26. ... and the record no longer leaves it out" test -z "$(grep '^without' "$R/$REC")"
+R=$TMP/r26c
+newrepo "$R"
+run "$R" "$R"
+commit_all "$R"
+run "$R" --without databases "$R"
+check "26. a subject left out whose files are unchanged leaves no folder behind" test ! -e "$R/$RULES/databases"
+check "26. ... and the rest stays installed" others_installed "$R" databases
+
+# A symbolic link at the folder of a subject left out stops the run.
+R=$TMP/r26d
+newrepo "$R"
+run "$R" --without web-apps "$R"
+mkdir "$R/elsewhere"
+echo "A file of the project." >"$R/elsewhere/keep.txt"
+ln -s ../../../elsewhere "$R/$RULES/web-apps"
+commit_all "$R"
+before=$(tree_sum "$R")
+run "$R" "$R"
+check "26. a link at the folder of a subject left out stops the run" rc_is 1
+check "26. ... and says why" out_has "$RULES/web-apps is a symbolic link"
+check "26. ... and nothing is written" test "$(tree_sum "$R")" = "$before"
+
+# A subject left out that a later version removed stays left out.
+R=$TMP/r26e
+newrepo "$R"
+run "$R" --without databases "$R"
+commit_all "$R"
+run_with "$C2/bin/code-conventions" "$R" "$R"
+check "26. a subject left out that the clone does not have: exits 0" rc_is 0
+check "26. ... is reported" out_has "without  databases (the record leaves it out; this version has no such subject, and the record keeps it)"
+check "26. ... and kept in the record" grep -q '^without databases$' "$R/$REC"
+commit_all "$R"
+run_with "$C2/bin/code-conventions" "$R" --with databases "$R"
+check "26. ... --with it there is refused" rc_is 2
+check "26. ... as a subject the clone does not have" out_has "has no subject databases"
+run "$R" "$R"
+check "26. ... and back on a version that has it, it is still left out" test ! -e "$R/$RULES/databases"
+check "26. ... which the plan says" out_has "without  databases (left out; bring it back with --with databases)"
+
+# A later version that adds a subject announces it. Its name, web, is the start
+# of another subject's, web-apps.
+C11=$TMP/clone-web
+make_clone "$C11"
+mkdir "$C11/conventions/web"
+printf '%s\n' "# Always" "" "A rule." "" '  - "not-a-glob"' >"$C11/conventions/web/always.md"
+printf '%s\n' "# Scoped" "" "A rule." "" "---" '  - "not-a-glob"' >"$C11/conventions/web/scoped.md"
+printf '%s\n' "web/always.md always" "web/scoped.md **/*.zz **/zz/**" >>"$C11/seed-sources/scopes.txt"
+regenerate "$C11"
+R=$TMP/r26f
+newrepo "$R"
+run "$R" --without web-apps "$R"
+commit_all "$R"
+before=$(tree_sum "$R")
+run_with "$C11/bin/code-conventions" "$R" --dry-run "$R"
+check "26. --dry-run from a version with a new subject: exits 0" rc_is 0
+check "26. ... announces it" out_has "new      subject web, installed by default; leave it out with --without web"
+check "26. ... names its rule that loads always" out_has "             web/always.md loads always"
+check "26. ... prints the globs of the other" out_has "             web/scoped.md loads for **/*.zz **/zz/**"
+check "26. ... reads only the front matter" out_lacks "not-a-glob"
+check "26. ... and lists only the new subject's rules" sh -c "! grep -e '^             general/' -e '^             databases/' -e '^             overview.md' -e '^             web-apps/' '$OUT'"
+check "26. ... announces no subject already installed" out_lacks "new      subject databases"
+check "26. ... nor general" out_lacks "new      subject general"
+check "26. ... nor a subject left out" out_lacks "new      subject web-apps"
+check "26. ... and changes nothing" test "$(tree_sum "$R")" = "$before"
+run_with "$C11/bin/code-conventions" "$R" "$R"
+check "26. a run from that version announces it too" out_has "new      subject web, installed by default"
+check "26. ... and installs it" others_installed "$R" web-apps "$C11"
+commit_all "$R"
+run_with "$C11/bin/code-conventions" "$R" "$R"
+check "26. ... and the next run does not announce it" out_lacks "new      subject"
+R=$TMP/r26g
+newrepo "$R"
+run "$R" "$R"
+commit_all "$R"
+before=$(tree_sum "$R")
+run_with "$C11/bin/code-conventions" "$R" --dry-run "$R"
+check "26. --dry-run with web-apps installed: a new subject web is still announced" out_has "new      subject web, installed by default"
+check "26. ... with its own rules" out_has "             web/always.md loads always"
+check "26. ... and no rule of web-apps" sh -c "! grep '^             web-apps/' '$OUT'"
+check "26. ... and web-apps is not announced" out_lacks "new      subject web-apps"
+check "26. ... and changes nothing" test "$(tree_sum "$R")" = "$before"
+run_with "$C11/bin/code-conventions" "$R" --without web "$R"
+check "26. a new subject left out at once: exits 0" rc_is 0
+check "26. ... is not installed" test ! -e "$R/$RULES/web"
+check "26. ... nor announced" out_lacks "new      subject web"
+check "26. ... and the plan says it is left out" out_has "without  web (left out from now on; bring it back with --with web)"
+
+# Subjects given twice, and out of order, are recorded once each, in order.
+R=$TMP/r26h
+newrepo "$R"
+run "$R" --without web-apps --without databases --without web-apps "$R"
+check "26. --without web-apps --without databases --without web-apps: exits 0" rc_is 0
+check "26. ... records each subject once, in order of name" test "$(grep '^without' "$R/$REC")" = "without databases${nl}without web-apps"
+
+# A seed file of a subject left out is checked for carriage returns too.
+C12=$TMP/clone-crlf-subject
+make_clone "$C12"
+f=rules/code-conventions/databases/queries.md
+sed 's/$/'"$(printf '\r')"'/' "$C12/seed/$f" >"$TMP/crlf-seed" && cat "$TMP/crlf-seed" >"$C12/seed/$f"
+R=$TMP/r26i
+newrepo "$R"
+run_with "$C12/bin/code-conventions" "$R" --without databases "$R"
+check "26. a carriage return in a seed file of a subject left out stops the run" rc_is 1
+check "26. ... and names the file" out_has "the clone's seed/$f holds a carriage return"
+check "26. ... and writes nothing" test ! -e "$R/.claude"
 
 echo
 echo "$PASSED passed, $FAILED failed (installer run with $SH)."

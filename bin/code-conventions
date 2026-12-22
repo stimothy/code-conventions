@@ -3,7 +3,8 @@
 # github.com/stimothy/code-conventions in a project, as Claude Code rule files.
 #
 # Usage:
-#   code-conventions [--dry-run] [<project>]   install or update the conventions
+#   code-conventions [--dry-run] [--without <subject>]... [--with <subject>]...
+#                    [<project>]                install or update the conventions
 #   code-conventions --help                    print this help
 #
 # It installs the version of the clone it runs from, fetches nothing and makes
@@ -12,8 +13,9 @@
 #
 # This script is a trimmed copy of bin/war-table of the Claude War Table,
 # release v1.0.2. It keeps that script's refusals, safety limits, plan, record
-# and re-run decisions, and drops its seeds, entry points and --check. A fix
-# to one copy has to be carried to the other by hand.
+# and re-run decisions, and drops its seeds, entry points and --check. It adds
+# the subjects that a project leaves out, with the record's without lines. A
+# fix to one copy has to be carried to the other by hand.
 #
 # Exit status: 0 on success, 1 when it refuses or fails, and 2 for a usage
 # error.
@@ -58,7 +60,8 @@ die() {
 usage() {
   cat <<'EOF'
 Usage:
-  code-conventions [--dry-run] [<project>]
+  code-conventions [--dry-run] [--without <subject>]... [--with <subject>]...
+                   [<project>]
   code-conventions --help
 
 Installs the code conventions into <project> as Claude Code rule files, or
@@ -67,8 +70,12 @@ that this command belongs to. <project> defaults to the current directory and
 must be the top level of a git work tree. Run it again after updating the
 clone to update the project.
 
-  --dry-run   print what would be done, ask nothing and write nothing
-  --help      print this help
+  --dry-run            print what would be done, ask nothing and write nothing
+  --without <subject>  leave a subject out, in this run and the later ones;
+                       its installed files are handled as files this version
+                       no longer ships. general cannot be left out.
+  --with <subject>     bring back a subject that was left out
+  --help               print this help
 EOF
 }
 
@@ -95,6 +102,28 @@ safe_path() {
     *//* | */./* | */../*) return 1 ;;
   esac
   return 0
+}
+
+# subject_name NAME: succeed when NAME is a plain subject name: letters,
+# digits, ".", "_" and "-", starting with a letter or a digit.
+subject_name() {
+  case $1 in
+    '' | [!A-Za-z0-9]* | *[!A-Za-z0-9._-]*) return 1 ;;
+  esac
+  return 0
+}
+
+# subject_of PATH: set REPLY to the subject of the project path PATH, the
+# first folder below the rules folder, or empty for a path in no subject,
+# such as the pointer rule or the guide.
+subject_of() {
+  REPLY=
+  case $1 in
+    "$RULES"/*/*)
+      REPLY=${1#"$RULES"/}
+      REPLY=${REPLY%%/*}
+      ;;
+  esac
 }
 
 # in_list ITEM LIST: succeed when ITEM is a line of the newline-ended LIST.
@@ -169,9 +198,11 @@ shipped_file() {
   fi
 }
 
-# list_shipped: set OWNED, the target paths this version ships. The list comes
-# only from the clone: every file under seed/rules/code-conventions/ and the
-# guide seed/code-conventions/README.md, never anything else of seed/.
+# list_shipped: set SHIPPED, the target paths this version ships, and
+# SUBJECTS, the subjects it ships. The list comes only from the clone: every
+# file under seed/rules/code-conventions/ and the guide
+# seed/code-conventions/README.md, never anything else of seed/. A subject is
+# a folder there that holds a rule file.
 list_shipped() {
   # locate_clone has proven both folders there; none of them may be a link.
   for _d in seed seed/rules seed/rules/code-conventions seed/code-conventions; do
@@ -193,7 +224,8 @@ list_shipped() {
       die "the clone's seed/rules/code-conventions/ holds a symbolic link, something that is not a regular file, or a name with a character other than letters, digits, '.', '_' and '-', so nothing is installed from it"
       ;;
   esac
-  OWNED=
+  SHIPPED=
+  SUBJECTS=
   set -f
   _ifs=$IFS
   IFS=$nl
@@ -202,13 +234,21 @@ list_shipped() {
   IFS=$_ifs
   set +f
   for _p in "$@"; do
-    OWNED=$OWNED$RULES/${_p#./}$nl
+    SHIPPED=$SHIPPED$RULES/${_p#./}$nl
+    subject_of "$RULES/${_p#./}"
+    if [ -n "$REPLY" ]; then
+      subject_name "$REPLY" ||
+        die "the clone's seed/rules/code-conventions/$REPLY is not a plain subject name, which starts with a letter or a digit, so nothing is installed from it"
+      SUBJECTS=$SUBJECTS$REPLY$nl
+    fi
   done
-  [ -n "$OWNED" ] || die "the clone's seed/rules/code-conventions/ holds no rule file"
+  [ -n "$SHIPPED" ] || die "the clone's seed/rules/code-conventions/ holds no rule file"
   shipped_file "$C/seed/$GUIDE_IN_SEED"
-  OWNED=$OWNED$GUIDE$nl
-  sort_lines "$OWNED"
-  OWNED=$REPLY
+  SHIPPED=$SHIPPED$GUIDE$nl
+  sort_lines "$SHIPPED"
+  SHIPPED=$REPLY
+  sort_lines "$SUBJECTS"
+  SUBJECTS=$REPLY
   check_seed_eol
 }
 
@@ -216,13 +256,14 @@ list_shipped() {
 # generator's check ignores them, but the installer copies the seed's bytes and
 # records their hashes, so every other checkout of the project would see such
 # a file as edited. A clone checked out with Windows line endings before
-# .gitattributes kept seed/ at Unix line endings keeps them after a pull.
+# .gitattributes kept seed/ at Unix line endings keeps them after a pull. It
+# checks every shipped file, those of a subject left out too.
 check_seed_eol() {
   set -f
   _ifs=$IFS
   IFS=$nl
   # shellcheck disable=SC2086 # split on newlines, globbing off
-  set -- $OWNED
+  set -- $SHIPPED
   IFS=$_ifs
   set +f
   for _p in "$@"; do
@@ -230,6 +271,22 @@ check_seed_eol() {
     if grep -q -- "$cr" "$REPLY"; then
       die "the clone's seed/${_p#.claude/} holds a carriage return, so nothing is installed from the clone. Its git checked the seed out with Windows line endings before .gitattributes kept seed/ at Unix line endings, and a pull does not rewrite the files. Nothing was written or deleted. In $C, check the seed out again with 'git rm -r -q --cached -- seed && git checkout HEAD -- seed', and run code-conventions again."
     fi
+  done
+}
+
+# check_subject_args: stop unless every subject given to --without or --with
+# is one that this version ships.
+check_subject_args() {
+  set -f
+  _ifs=$IFS
+  IFS=$nl
+  # shellcheck disable=SC2086 # split on newlines, globbing off
+  set -- $ARG_WITHOUT $ARG_WITH
+  IFS=$_ifs
+  set +f
+  for _s in "$@"; do
+    in_list "$_s" "$SUBJECTS" ||
+      usage_error "this version of the code conventions has no subject $_s; its subjects are: $(printf '%s' "${SUBJECTS%"$nl"}" | tr '\n' ' ')"
   done
 }
 
@@ -342,13 +399,13 @@ check_dest() {
 }
 
 # check_shipped_folders: stop unless the folders of every path this version
-# ships, and of the record, are real folders.
+# ships, of a subject left out too, and of the record, are real folders.
 check_shipped_folders() {
   set -f
   _ifs=$IFS
   IFS=$nl
   # shellcheck disable=SC2086 # split on newlines, globbing off
-  set -- $OWNED $REC
+  set -- $SHIPPED $REC
   IFS=$_ifs
   set +f
   for _p in "$@"; do
@@ -399,7 +456,7 @@ bad_record() {
 # newer_record LINE: stop, because the record holds a line this version does
 # not know, which a newer version of code-conventions may have written.
 newer_record() {
-  die "the install record $REC is not valid (line $1 is not a version, commit or owned line). A newer version of code-conventions may have written it, so update the clone, usually with git pull, and run code-conventions again. Nothing was written or deleted. If no newer version wrote it, fix the record, or remove it."
+  die "the install record $REC is not valid (line $1 is not a version, commit, without or owned line). A newer version of code-conventions may have written it, so update the clone, usually with git pull, and run code-conventions again. Nothing was written or deleted. If no newer version wrote it, fix the record, or remove it."
 }
 
 # crlf_record LINE: stop, because the record was checked out with Windows line
@@ -409,9 +466,10 @@ crlf_record() {
 }
 
 # read_record: validate the record in T, if any, and set OLD_OWNED ("hash
-# path" lines) and HAD_RECORD.
+# path" lines), OLD_WITHOUT (the subjects it leaves out) and HAD_RECORD.
 read_record() {
   OLD_OWNED=
+  OLD_WITHOUT=
   HAD_RECORD=0
   _paths=
   if [ ! -e "$T/$REC" ]; then return 0; fi
@@ -450,12 +508,21 @@ read_record() {
         _paths=$_paths$_p$nl
         OLD_OWNED=$OLD_OWNED$_h' '$_p$nl
         ;;
+      'without '*)
+        # A subject this version does not ship is valid and kept: it is the
+        # subject of no shipped path, so it leaves nothing else out.
+        _s=${_line#without }
+        subject_name "$_s" || bad_record "$_n" "the subject is not a plain name"
+        [ "$_s" != general ] || bad_record "$_n" "general cannot be left out"
+        ! in_list "$_s" "$OLD_WITHOUT" || bad_record "$_n" "the subject is listed twice"
+        OLD_WITHOUT=$OLD_WITHOUT$_s$nl
+        ;;
       *) newer_record "$_n" ;;
     esac
   done <"$T/$REC"
   # An owned path that differs from a shipped path only by case could name
   # a shipped file on a file system that ignores case.
-  _clash=$(CC_A=$_paths CC_B=$OWNED awk 'BEGIN {
+  _clash=$(CC_A=$_paths CC_B=$SHIPPED awk 'BEGIN {
     n = split(ENVIRON["CC_B"], b, "\n"); for (i = 1; i <= n; i++) if (b[i] != "") { exact[b[i]] = 1; low[tolower(b[i])] = 1 }
     n = split(ENVIRON["CC_A"], a, "\n")
     for (i = 1; i <= n; i++) if (a[i] != "" && !(a[i] in exact) && (tolower(a[i]) in low)) { print a[i]; exit }
@@ -476,6 +543,55 @@ old_hash() {
   fi
 }
 
+# choose_subjects: set WITHOUT, the subjects this run leaves out: those the
+# record leaves out and those given to --without, less those given to --with.
+# Set OWNED, the paths this run installs: every shipped path but those of a
+# subject left out. Set NEW_SUBJECTS, the subjects this run installs that the
+# record neither owns a file of nor leaves out, apart from general, which
+# cannot be left out.
+choose_subjects() {
+  WITHOUT=
+  set -f
+  _ifs=$IFS
+  IFS=$nl
+  # shellcheck disable=SC2086 # split on newlines, globbing off
+  set -- $OLD_WITHOUT $ARG_WITHOUT
+  IFS=$_ifs
+  set +f
+  for _s in "$@"; do
+    in_list "$_s" "$ARG_WITH" || WITHOUT=$WITHOUT$_s$nl
+  done
+  sort_lines "$WITHOUT"
+  WITHOUT=$REPLY
+  OWNED=
+  set -f
+  IFS=$nl
+  # shellcheck disable=SC2086 # split on newlines, globbing off
+  set -- $SHIPPED
+  IFS=$_ifs
+  set +f
+  for _p in "$@"; do
+    subject_of "$_p"
+    if [ -n "$REPLY" ] && in_list "$REPLY" "$WITHOUT"; then continue; fi
+    OWNED=$OWNED$_p$nl
+  done
+  NEW_SUBJECTS=
+  set -f
+  IFS=$nl
+  # shellcheck disable=SC2086 # split on newlines, globbing off
+  set -- $SUBJECTS
+  IFS=$_ifs
+  set +f
+  for _s in "$@"; do
+    [ "$_s" != general ] || continue
+    if in_list "$_s" "$WITHOUT" || in_list "$_s" "$OLD_WITHOUT"; then continue; fi
+    case $nl$OLD_OWNED in
+      *" $RULES/$_s/"*) continue ;;
+    esac
+    NEW_SUBJECTS=$NEW_SUBJECTS$_s$nl
+  done
+}
+
 # --- The plan ---------------------------------------------------------------
 # PLAN holds one line per decision: "action new-hash old-hash path", with "-"
 # for a missing hash. Actions:
@@ -491,8 +607,10 @@ old_hash() {
 #            git: keep it, because it could not be restored
 #   linked   a file no longer shipped that is a link or not a regular file:
 #            keep it, never delete a link
-#   foreign  a file in the installed folders that is neither shipped nor
-#            recorded: leave it, and report it
+#   foreign  a file in the installed folders that is neither installed by
+#            this run nor recorded: leave it, and report it
+# A file of a subject left out is not installed, so it is planned as a file
+# this version no longer ships.
 # ODD counts the entries in the installed folders whose names hold other
 # characters; they are left as they are and reported, never read by name.
 
@@ -632,6 +750,7 @@ make_plan() {
   check_dest "$REC_TMP"
   # read_record speaks first, so an unreadable record gets its own message.
   read_record
+  choose_subjects
   REC_STATE=none
   if [ -f "$T/$REC" ]; then
     hash "$T/$REC"
@@ -681,19 +800,118 @@ build_record() {
   if [ -n "$_owned" ]; then
     _owned=$(printf '%s' "$_owned" | sort -k 3)$nl
   fi
+  _without=
+  set -f
+  IFS=$nl
+  # shellcheck disable=SC2086 # split on newlines, globbing off
+  set -- $WITHOUT
+  IFS=$_ifs
+  set +f
+  for _s in "$@"; do
+    _without=$_without"without $_s$nl"
+  done
   RECORD="# The code conventions' install record, written by code-conventions from
 # github.com/stimothy/code-conventions. Do not edit it.
-# version and commit name the version of the conventions installed. Each owned
-# line is a file code-conventions owns, with the git hash of the content it
-# installed.
+# version and commit name the version of the conventions installed. Each
+# without line is a subject the project leaves out. Each owned line is a file
+# code-conventions owns, with the git hash of the content it installed.
 version $VERSION
 commit $COMMIT
-$_owned"
+$_without$_owned"
 }
 
 # --- Install ----------------------------------------------------------------
 
+# dropped_why PATH: set REPLY to why PATH, which this run does not install,
+# is not installed.
+dropped_why() {
+  if in_list "$1" "$SHIPPED"; then
+    subject_of "$1"
+    REPLY="its subject $REPLY is left out"
+  else
+    REPLY="no longer shipped"
+  fi
+}
+
+# print_subjects: print a line for each subject left out or brought back.
+print_subjects() {
+  set -f
+  _ifs=$IFS
+  IFS=$nl
+  # shellcheck disable=SC2086 # split on newlines, globbing off
+  set -- $WITHOUT
+  IFS=$_ifs
+  set +f
+  for _s in "$@"; do
+    if ! in_list "$_s" "$SUBJECTS"; then
+      say "  without  $_s (the record leaves it out; this version has no such subject, and the record keeps it)"
+    elif in_list "$_s" "$OLD_WITHOUT"; then
+      say "  without  $_s (left out; bring it back with --with $_s)"
+    else
+      say "  without  $_s (left out from now on; bring it back with --with $_s)"
+    fi
+  done
+  set -f
+  IFS=$nl
+  # shellcheck disable=SC2086 # split on newlines, globbing off
+  set -- $OLD_WITHOUT
+  IFS=$_ifs
+  set +f
+  for _s in "$@"; do
+    in_list "$_s" "$WITHOUT" || say "  with     $_s (brought back)"
+  done
+}
+
+# rule_globs FILE: set REPLY to the globs of the paths front matter of the
+# rule file FILE, separated by spaces, or empty when it loads always.
+rule_globs() {
+  REPLY=$(awk 'NR == 1 { if ($0 != "---") exit; next }
+    $0 == "---" { exit }
+    /^  - "[^"]*"$/ { printf "%s%s", sep, substr($0, 6, length($0) - 6); sep = " " }' "$1") ||
+    die "cannot read the front matter of $1"
+}
+
+# print_new_subject SUBJECT: announce SUBJECT, with how each of its rules
+# loads.
+print_new_subject() {
+  say "  new      subject $1, installed by default; leave it out with --without $1"
+  _s=$1
+  set -f
+  _ifs=$IFS
+  IFS=$nl
+  # shellcheck disable=SC2086 # split on newlines, globbing off
+  set -- $OWNED
+  IFS=$_ifs
+  set +f
+  for _p in "$@"; do
+    subject_of "$_p"
+    [ "$REPLY" = "$_s" ] || continue
+    src_of "$_p"
+    rule_globs "$REPLY"
+    if [ -z "$REPLY" ]; then
+      say "             ${_p#"$RULES"/} loads always"
+    else
+      say "             ${_p#"$RULES"/} loads for $REPLY"
+    fi
+  done
+}
+
+# print_new_subjects: announce each subject that the record does not know.
+print_new_subjects() {
+  set -f
+  _ifs=$IFS
+  IFS=$nl
+  # shellcheck disable=SC2086 # split on newlines, globbing off
+  set -- $NEW_SUBJECTS
+  IFS=$_ifs
+  set +f
+  for _s in "$@"; do
+    print_new_subject "$_s"
+  done
+}
+
 print_plan() {
+  print_subjects
   _same=0
   _shown=0
   set -f
@@ -721,12 +939,22 @@ print_plan() {
           say "  ask      $_p (edited since it was installed; kept unless you say to overwrite it)"
         fi
         ;;
-      delete) say "  delete   $_p (no longer shipped, and unchanged since it was installed)" ;;
-      gone) say "  forget   $_p (no longer shipped, and already gone)" ;;
-      retired) say "  keep     $_p (no longer shipped, but edited since it was installed)" ;;
-      linked) say "  keep     $_p (no longer shipped; code-conventions never deletes a link or anything but a regular file)" ;;
-      untracked) say "  keep     $_p (no longer shipped; kept because git does not track it, so it could not be restored. Delete it yourself, or add it to git and run code-conventions again)" ;;
-      foreign) say "  leave    $_p (code-conventions did not install it and does not ship it)" ;;
+      delete | gone | retired | linked | untracked) dropped_why "$_p" ;;
+    esac
+    case $_act in
+      delete) say "  delete   $_p ($REPLY, and unchanged since it was installed)" ;;
+      gone) say "  forget   $_p ($REPLY, and already gone)" ;;
+      retired) say "  keep     $_p ($REPLY, but edited since it was installed)" ;;
+      linked) say "  keep     $_p ($REPLY; code-conventions never deletes a link or anything but a regular file)" ;;
+      untracked) say "  keep     $_p ($REPLY; kept because git does not track it, so it could not be restored. Delete it yourself, or add it to git and run code-conventions again)" ;;
+      foreign)
+        if in_list "$_p" "$SHIPPED"; then
+          subject_of "$_p"
+          say "  leave    $_p (code-conventions did not install it, and its subject $REPLY is left out)"
+        else
+          say "  leave    $_p (code-conventions did not install it and does not ship it)"
+        fi
+        ;;
       same) _same=$((_same + 1)) ;;
     esac
     case $_act in
@@ -743,6 +971,7 @@ print_plan() {
   elif [ "$_same" -gt 0 ]; then
     say "  ($_same other files are up to date)"
   fi
+  print_new_subjects
 }
 
 # ask_files: turn each "ask" into "overwrite" or "kept", asking on the
@@ -879,29 +1108,30 @@ print_report() {
   fi
   if [ -n "$_retired" ]; then
     say ""
-    say "Kept, though this version no longer ships them, because they were edited since"
-    say "they were installed. They are still listed in $REC:"
+    say "Kept, though code-conventions no longer installs them, because they were edited"
+    say "since they were installed. They are still listed in $REC:"
     printf '%s' "$_retired"
   fi
   if [ -n "$_untracked" ]; then
     say ""
-    say "Kept, though this version no longer ships them and they are unchanged, because"
-    say "git does not track them, so they could not be restored from git. Delete each"
-    say "yourself, or add it to git and run code-conventions again. They are still"
+    say "Kept, though code-conventions no longer installs them and they are unchanged,"
+    say "because git does not track them, so they could not be restored from git. Delete"
+    say "each yourself, or add it to git and run code-conventions again. They are still"
     say "listed in $REC:"
     printf '%s' "$_untracked"
   fi
   if [ -n "$_linked" ]; then
     say ""
-    say "Kept, though this version no longer ships them, because each is a link or is not"
-    say "a regular file, and code-conventions never deletes one. They are still listed"
-    say "in $REC:"
+    say "Kept, though code-conventions no longer installs them, because each is a link or"
+    say "is not a regular file, and code-conventions never deletes one. They are still"
+    say "listed in $REC:"
     printf '%s' "$_linked"
   fi
   if [ -n "$_foreign" ]; then
     say ""
-    say "Left as they are, because code-conventions did not install them and this"
-    say "version does not ship them. A Markdown file under $RULES/"
+    say "Left as they are, because code-conventions did not install them and does not"
+    say "install them: this version does not ship them, or their subject is left out."
+    say "A Markdown file under $RULES/"
     say "loads as a rule like the installed ones, so move a rule of the project's own"
     say "out of that folder, such as into .claude/rules/code-conventions-local.md:"
     printf '%s' "$_foreign"
@@ -922,6 +1152,7 @@ install() {
     die "refusing to install into $T, which is the clone of the code conventions that code-conventions runs from; the clone does not install them on itself. Run code-conventions at the top of another project, or give that project's path. Nothing was written or deleted."
   check_seed
   list_shipped
+  check_subject_args
   clone_version
   make_plan
   TTY=0
@@ -982,6 +1213,8 @@ main() {
   DRY=0
   HAVE_TARGET=0
   TARGET=.
+  ARG_WITHOUT=
+  ARG_WITH=
   while [ $# -gt 0 ]; do
     case $1 in
       --help)
@@ -989,6 +1222,18 @@ main() {
         exit 0
         ;;
       --dry-run) DRY=1 ;;
+      --without | --with)
+        [ $# -ge 2 ] || usage_error "$1 needs a subject"
+        subject_name "$2" ||
+          usage_error "the subject given to $1 is not a plain name: letters, digits, '.', '_' and '-', starting with a letter or a digit"
+        if [ "$1" = --without ]; then
+          [ "$2" != general ] || usage_error "general cannot be left out"
+          ARG_WITHOUT=$ARG_WITHOUT$2$nl
+        else
+          ARG_WITH=$ARG_WITH$2$nl
+        fi
+        shift
+        ;;
       -*) usage_error "unknown option: $1 (give a project path that starts with a dash as ./$1)" ;;
       *)
         [ "$HAVE_TARGET" = 0 ] || usage_error "only one project can be given"
@@ -998,6 +1243,16 @@ main() {
         ;;
     esac
     shift
+  done
+  set -f
+  _ifs=$IFS
+  IFS=$nl
+  # shellcheck disable=SC2086 # split on newlines, globbing off
+  set -- $ARG_WITHOUT
+  IFS=$_ifs
+  set +f
+  for _s in "$@"; do
+    ! in_list "$_s" "$ARG_WITH" || usage_error "$_s is given to both --without and --with"
   done
   command -v git >/dev/null 2>&1 || die "git is required"
   locate_clone

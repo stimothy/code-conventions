@@ -3,7 +3,7 @@ id: "0005"
 title: Rule files
 description: "How the conventions become Claude Code rule files in a committed seed/: the scope list and where each convention loads, the generator and its check, and what keeps the seed current."
 createdAt: 2026-12-21T22:41:14Z
-updatedAt: 2026-12-22T03:14:21Z
+updatedAt: 2026-12-22T03:33:32Z
 ---
 
 # Rule files
@@ -116,7 +116,7 @@ The check tells code from text as follows:
 
 The check follows fences only as lines at the top level of the file. Inside a list item or a quote it can take code for text and fail on an example link, such as one in a fence indented four spaces or more. It can also take text for code and skip a real link, such as after a fence that is opened on a list marker line, closed deeper than three spaces, or never closed before its list item ends. A code span that continues over a line break is not seen, so on the next line the check can pair the backticks differently from a renderer, and then fail on an example link or skip a real one. A reviewer checks the links in such places by eye, and an example link in a convention is written in a code span on one line or in a fence at the top level.
 
-A link into another subject fails because a project that leaves that subject out would get a broken link. `general` cannot be left out, so a link into it is always safe. The check looks at the file a link leads to, not at the heading it names.
+A link into another subject fails because a project that leaves that subject out, as the [installer](0006-installer.md#leaving-a-subject-out) lets it, would get a broken link. `general` cannot be left out, so a link into it is always safe. The check looks at the file a link leads to, not at the heading it names.
 
 ### Line endings
 

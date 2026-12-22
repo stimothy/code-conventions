@@ -19,4 +19,4 @@ A TypeScript project that leaves a `javascript` subject out, because it has no J
 
 ## Proposed fix
 
-Before the first language subject is added, decide how a dependency between subjects is declared, such as a line in the scope list that the installer reads to refuse or warn. Until then the installer's guide carries a warning.
+Before the first language subject is added, decide how a dependency between subjects is declared, such as a line in the scope list that the installer reads to refuse or warn. Until then the installer's guide carries a warning: it says that subjects can depend on each other and gives the example, but it cannot name which subject needs which.
