@@ -10,7 +10,7 @@ It is not a changelog or a history.
 This section lists work being done now.
 
 - The series that installs the conventions into a project as Claude Code rule files has merged, from [D0031](decisions/2026-12-21.md#d0031-install-the-conventions-as-rule-files) to the checks in CI of [D0041](decisions/2026-12-22.md#d0041-checks-for-the-generator-and-the-installer). The whole series is reviewed once more, and each confirmed finding is logged in the backlog.
-- The open points that the review of the conventions found, logged as [G0001](backlog/G0001-layers-and-boundaries-in-architecture.md) to [G0008](backlog/G0008-topics-with-no-convention.md), are being closed in the small changes of the study [S0002](study/S0002-close-the-open-points-of-the-conventions.md), after the decisions [D0042](decisions/2026-12-22.md#d0042-open-points-of-the-conventions-follow-the-chain-of-command) to [D0047](decisions/2026-12-22.md#d0047-reach-of-the-decided-answers). Fourteen changes have merged. Three more write the key decisions into the conventions, and three wait for the Commander.
+- The open points that the review of the conventions found, logged as G0001 to [G0008](backlog/G0008-topics-with-no-convention.md), are being closed in the small changes of the study [S0002](study/S0002-close-the-open-points-of-the-conventions.md), after the decisions [D0042](decisions/2026-12-22.md#d0042-open-points-of-the-conventions-follow-the-chain-of-command) to [D0047](decisions/2026-12-22.md#d0047-reach-of-the-decided-answers). Fifteen changes have merged: changes 1 to 7, 9, 12 to 14 and 17 to 20. Changes 15 and 16 are built and reviewed, write the last two key decisions into the conventions, and merge one after the other. Changes 8, 10 and 11 wait for the Commander.
 
 ## Waiting on the Commander
 
@@ -23,7 +23,7 @@ This section lists work that needs a decision or input from the Commander.
 
 This section lists work that is ready to start, in the order it should be picked up.
 
-- The four key decisions on the conventions are settled, [D0051](decisions/2026-12-22.md#d0051-boundaries-in-architecture) to [D0054](decisions/2026-12-22.md#d0054-structured-ways-rank-equally-and-queries-covers-every-database), and the changes 14 to 17 of the study S0002 write them into the conventions next.
+- The open defects and gaps of the [backlog](BACKLOG.md), highest priority first, once changes 15 and 16 of the study S0002 have merged.
 
 ## Blocked
 
