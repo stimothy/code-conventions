@@ -3,7 +3,7 @@ id: "0005"
 title: Rule files
 description: "How the conventions become Claude Code rule files in a committed seed/: the scope list and where each convention loads, the generator and its check, and what keeps the seed current."
 createdAt: 2026-12-21T22:41:14Z
-updatedAt: 2026-12-22T07:30:46Z
+updatedAt: 2026-12-22T07:35:40Z
 ---
 
 # Rule files
@@ -68,7 +68,7 @@ Each convention loads in one of three ways, decided rule by rule and not by its 
 | `general/test-structure.md` | For source files | `source-files` |
 | `databases/queries.md` | For source files | `source-files` |
 | `web-apps/components.md` | For one kind of file | Component files, files in a `components` folder, and HTML |
-| `web-apps/testing.md` | For one kind of file | Test files of JavaScript and TypeScript, `__tests__` folders, and component files |
+| `web-apps/testing.md` | For one kind of file | Test files of JavaScript and TypeScript, `__tests__` folders, component files, Cypress files and folders, `playwright` folders, and the folders of browser tests in Rails, RSpec and Laravel Dusk |
 | `web-apps/theming.md` | For one kind of file | Stylesheets, component files, theme files and folders, the Tailwind configuration, HTML, and server-side templates |
 
 The scope list holds the exact globs. Every glob starts with `**/`, so it matches in the packages of a monorepo as well as at the root. The rules that load always come to about 27,500 characters, roughly 6,600 tokens, in every session.
@@ -85,10 +85,11 @@ A rule that loads by path can be silently absent: for a language missing from th
 
 ### Known misses and facts not confirmed
 
-Three misses are known and accepted:
+Four misses are known and accepted:
 
 - React written in `.js` files outside a `components` folder does not load the web-app rules, because `**/*.js` would load them in every backend JavaScript project.
 - A server-side template whose extension does not set it apart, such as a plain `.php`, `.tmpl`, `.erb`, `.eex`, `.j2`, `.jinja` or `.mustache` file, does not load Theming, because those extensions also name code and files that are not pages. ERB, EEx and Jinja templates load it when their names end in `.html` followed by the template's extension, such as `*.html.erb`, `*.html.eex` or `*.html.j2`.
+- Outside the `.test` and `.spec` files of JavaScript and TypeScript and `__tests__` folders, which load it whatever they render, a test that renders the DOM loads web-app Testing only where its name sets it apart from a test that renders none. A folder such as `e2e` or a file such as `*.e2e.ts` often holds a backend's tests of its API, and a test in a browser written in another language, such as with Selenium in a `test_*.py` or `*Test.java` file, is named like every other test of that language. A glob for these would load the rule for tests that render no DOM, further than its opening says it covers.
 - Generated or vendored files match the shared list of source files, so the rules scoped to it also load for them. That is harmless.
 
 Two facts about Claude Code are not confirmed: whether it matches globs with regard to letter case, and whether `**/` reaches into folders whose names start with a dot. Until both are confirmed, a scoped rule may stay absent for a file whose extension is written in capitals, such as `App.TSX`, or for a file in a folder such as `.storybook/`. A session started in a subfolder of a project has also been reported to miss path-scoped rules ([#65257](https://github.com/anthropics/claude-code/issues/65257)).
