@@ -42,6 +42,8 @@ On each run, the command decides for each file:
 - A file that the new version no longer ships is deleted only when it is unchanged and Git tracks it. Otherwise it is kept and reported.
 - A file in the two folders that the command never installed and does not install, because the new version does not ship it or its subject is left out, is left as it is and reported. The one exception is a temporary path of the command's: it writes each file through the file's path with `.tmp` added, such as `naming.md.tmp`, and the record through `installed.txt.tmp`. Any file at exactly such a path, for the record or for a file the new version ships, even one of a subject left out, is taken for one that an interrupted run left behind and is removed without asking. So the project keeps no file of its own at such a path.
 
+On a file system that ignores letter case, such as the default one of macOS, the command never takes a file or folder whose name differs only by case from one of its own for that one, such as `NAMING.md` for `naming.md` or `General/` for `general/`. It stops, changing nothing, and names what it found. Rename it back to the exact name, or move it, and run the command again.
+
 Review the changes with `git status`, and commit them.
 
 A subject that a newer version adds is installed by default. The plan announces it, says which of its rules load always and the globs the others load for, and prints the `--without` option that leaves it out.

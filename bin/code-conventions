@@ -17,9 +17,10 @@
 # the subjects that a project leaves out, with the record's without lines. It
 # replaces a file it updates whole, through a temporary file, gives Git's
 # reason when Git refuses the project, advises a terminal only for a file it
-# would ask about, removes the temporary files of an interrupted run, and
-# refuses a file or folder it cannot write before it writes anything. A fix
-# to one copy has to be carried to the other by hand.
+# would ask about, removes the temporary files of an interrupted run, refuses
+# a file or folder it cannot write before it writes anything, and refuses a
+# file or folder whose name differs only by letter case from one of its own.
+# A fix to one copy has to be carried to the other by hand.
 #
 # Exit status: 0 on success, 1 when it refuses or fails, and 2 for a usage
 # error.
@@ -624,12 +625,15 @@ read_record() {
     esac
   done <"$T/$REC"
   # An owned path that differs from a shipped path only by case could name
-  # a shipped file on a file system that ignores case.
-  _clash=$(CC_A=$_paths CC_B=$SHIPPED awk 'BEGIN {
+  # a shipped file on a file system that ignores case. The owned paths come
+  # from the project, so they go to awk on its input, which has no limit on
+  # its size, where an environment variable does. awk reads the input to its
+  # end, so that the writer never meets a closed pipe.
+  _clash=$(printf '%s' "$_paths" | CC_B=$SHIPPED awk 'BEGIN {
     n = split(ENVIRON["CC_B"], b, "\n"); for (i = 1; i <= n; i++) if (b[i] != "") { exact[b[i]] = 1; low[tolower(b[i])] = 1 }
-    n = split(ENVIRON["CC_A"], a, "\n")
-    for (i = 1; i <= n; i++) if (a[i] != "" && !(a[i] in exact) && (tolower(a[i]) in low)) { print a[i]; exit }
-  }') || die "cannot check the install record $REC"
+  }
+  !found && $0 != "" && !($0 in exact) && (tolower($0) in low) { print; found = 1 }') ||
+    die "cannot check the install record $REC"
   if [ -n "$_clash" ]; then
     die "the install record $REC is not valid (code-conventions never owns $_clash, which differs from a file it ships only by case). Nothing was written or deleted. Fix the record, or remove it, and run code-conventions again."
   fi
@@ -761,6 +765,9 @@ plan_owned() {
   done
 }
 
+# plan_retired: plan each path the record owns that this run does not
+# install. make_plan has proven the folders on the way to each real folders,
+# and each part of it that exists of exactly its name.
 plan_retired() {
   set -f
   _ifs=$IFS
@@ -773,7 +780,6 @@ plan_retired() {
     _ho=${_line%% *}
     _p=${_line#* }
     if in_list "$_p" "$OWNED"; then continue; fi
-    check_folders "$_p"
     if [ -L "$T/$_p" ] || { [ -e "$T/$_p" ] && [ ! -f "$T/$_p" ]; }; then
       add_plan linked - "$_ho" "$_p"
     elif [ ! -e "$T/$_p" ]; then
@@ -810,41 +816,129 @@ plan_leftover() {
   for _p in "$@"; do
     _t=$_p$TMP_SUFFIX
     if [ -e "$T/$_t" ] || [ -L "$T/$_t" ]; then
-      exact_name "$_t"
+      list_names "${_t%/*}$nl"
+      exact_name "$_t" "$REPLY" "the name code-conventions gives the temporary file of $_p" "Move or rename"
       old_hash "$_t"
       [ -n "$REPLY" ] || add_plan leftover - - "$_t"
     fi
   done
 }
 
-# exact_name PATH: stop unless the entry that PATH names in T has exactly
-# PATH's name. On a file system that ignores letter case, PATH also names an
-# entry whose name differs from it only by case, such as a file of the
-# project's own, which the installer must never take for its own temporary
-# file and delete. The listing leaves out every name that holds a character
+# list_names DIRS: set REPLY to the names in each folder of T in the
+# newline-ended list DIRS, where "." stands for T itself, for exact_name. One
+# find lists them all, starting from each folder as DIR/., so that each
+# start is named "." and only the entries below it are pruned. Each name is a
+# line ./DIR/./NAME. The listing leaves out every name that holds a character
 # other than the plain ones, as plan_foreign does, so that each line find
 # prints is one whole name and a name holding a newline cannot forge the line
-# of PATH's name, which is plain because it is built from a shipped path or
-# the record's. The range in the pattern holds only the plain characters
+# of a plain name. The range in the pattern holds only the plain characters
 # because LC_ALL=C is exported above; under another locale it can let other
-# characters through.
-exact_name() {
-  _dir=${1%/*}
-  _base=${1##*/}
-  _names=$(cd -P -- "$T/$_dir" &&
-    find . ! -name . -prune ! -name "*[!$NAME_CHARS]*" -print) ||
-    die "cannot list $_dir"
-  if in_list "./$_base" "$_names$nl"; then return 0; fi
-  _other=$(CC_N=$_names CC_B=./$_base awk 'BEGIN {
-    n = split(ENVIRON["CC_N"], a, "\n"); b = tolower(ENVIRON["CC_B"])
-    for (i = 1; i <= n; i++) if (tolower(a[i]) == b) { print substr(a[i], 3); exit }
-  }') || die "cannot list $_dir"
-  if [ -n "$_other" ]; then
-    _other=$_dir/$_other
-  else
-    _other="a file in $_dir"
+# characters through. A folder that cannot be listed, such as one that can be
+# entered but not read, stops the run, because it cannot be shown to hold no
+# name that differs only by case. find's own error is left out: when the
+# listing fails, each folder is listed alone, to name the one that cannot be
+# listed in the installer's message.
+list_names() {
+  set -f
+  _ifs=$IFS
+  IFS=$nl
+  # shellcheck disable=SC2086 # split on newlines, globbing off
+  set -- $1
+  IFS=$_ifs
+  set +f
+  _n=$#
+  for _d in "$@"; do
+    set -- "$@" "./$_d/."
+  done
+  shift "$_n"
+  if REPLY=$(cd -P -- "$T" &&
+    find "$@" ! -name . -prune ! -name "*[!$NAME_CHARS]*" -print 2>/dev/null); then
+    return 0
   fi
-  die "refusing to install: $_other differs only by letter case from $1, the name code-conventions gives the temporary file of ${1%"$TMP_SUFFIX"}, and this file system takes one for the other. Nothing was written or deleted. Move or rename $_other, and run code-conventions again."
+  for _d in "$@"; do
+    if ! (cd -P -- "$T" && find "$_d" ! -name . -prune -print) >/dev/null 2>&1; then
+      _d=${_d#./}
+      _d=${_d%/.}
+      [ "$_d" != . ] || _d=$T
+      die "cannot list $_d"
+    fi
+  done
+  die "cannot list the folders of the paths code-conventions uses"
+}
+
+# exact_name PATH NAMES ROLE ADVICE: stop unless the entry that PATH names in
+# T, which exists, has exactly PATH's name. NAMES is a listing from
+# list_names that holds PATH's folder. On a file system that ignores letter
+# case, PATH also names an entry whose name differs from it only by case,
+# such as a file of the project's own, or an installed file or folder that a
+# person renamed, which the installer must never take for its own path, to
+# write, delete or record. PATH is plain, because it is built from a shipped
+# path or the record's, or is a recorded path that read_record has proven
+# plain, so only a line of exactly PATH's name can equal its line. The
+# listing goes to awk on its input, because it holds every name of the
+# project's top folder too, and an environment variable or an argument that
+# large would stop awk from starting. awk reads it to its end, so that the
+# writer never meets a closed pipe. The message calls PATH ROLE and begins
+# its advice with ADVICE.
+exact_name() {
+  case $1 in
+    */*) _dir=${1%/*} ;;
+    *) _dir=. ;;
+  esac
+  _key=./$_dir/./${1##*/}
+  if in_list "$_key" "$2$nl"; then return 0; fi
+  _other=$(printf '%s\n' "$2" | CC_B=$_key awk 'BEGIN { b = tolower(ENVIRON["CC_B"]) }
+    !found && tolower($0) == b { print; found = 1 }') || die "cannot check the name of $1"
+  if [ "$_dir" = . ]; then _dir=$T; fi
+  if [ -z "$_other" ]; then
+    _adv=$(printf '%s' "$4" | tr '[:upper:]' '[:lower:]')
+    die "refusing to install: an entry in $_dir differs only by letter case from $1, $3, and this file system takes one for the other. Nothing was written or deleted. Find the entry in $_dir whose name differs only by letter case from $1, $_adv it, and run code-conventions again."
+  fi
+  _other=${_other##*/}
+  [ "$_dir" = "$T" ] || _other=$_dir/$_other
+  die "refusing to install: $_other differs only by letter case from $1, $3, and this file system takes one for the other. Nothing was written or deleted. $4 $_other, and run code-conventions again."
+}
+
+# exact_paths PATHS: stop unless each part of each path in the newline-ended
+# list PATHS, each folder on the way and the last name, that exists in T has
+# exactly that name, as exact_name checks. Each part is checked once, against
+# one listing of the folders that hold the parts that exist. The parts are
+# checked in order of their folder, and a folder sorts before every folder
+# below it, so a folder whose name differs only by case is named before
+# anything below it.
+exact_paths() {
+  _parts=$(printf '%s' "$1" | awk -F/ '{
+    p = "."
+    for (i = 1; i <= NF; i++) { d = p; p = (i > 1 ? p "/" : "") $i; print d " " p }
+  }' | sort -u) || die "cannot check the names of the paths code-conventions uses"
+  _have=
+  _dirs=
+  set -f
+  _ifs=$IFS
+  IFS=$nl
+  # shellcheck disable=SC2086 # split on newlines, globbing off
+  set -- $_parts
+  IFS=$_ifs
+  set +f
+  for _part in "$@"; do
+    _p=${_part#* }
+    if [ -e "$T/$_p" ] || [ -L "$T/$_p" ]; then
+      _have=$_have$_p$nl
+      in_list "${_part%% *}" "$_dirs" || _dirs=$_dirs${_part%% *}$nl
+    fi
+  done
+  [ -n "$_have" ] || return 0
+  list_names "$_dirs"
+  _names=$REPLY
+  set -f
+  IFS=$nl
+  # shellcheck disable=SC2086 # split on newlines, globbing off
+  set -- $_have
+  IFS=$_ifs
+  set +f
+  for _p in "$@"; do
+    exact_name "$_p" "$_names" "a path code-conventions installs, records or installs into" "Rename or move"
+  done
 }
 
 # plan_foreign: add a foreign line for every file in the two installed folders
@@ -911,8 +1005,29 @@ make_plan() {
   check_shipped_folders
   check_dest "$REC"
   check_dest "$REC_TMP"
+  # Every path it ships, a path of a subject left out too, and the record
+  # must have exactly their names before the record is read: the folders the
+  # installer manages and makes are on the way to them.
+  exact_paths "$SHIPPED$REC$nl"
   # read_record speaks first, so an unreadable record gets its own message.
   read_record
+  # So must every path the record owns that this version does not ship,
+  # whose folders must be real folders first, as check_shipped_folders has
+  # proven those of the paths it ships, so that no listing follows a link.
+  _old=
+  set -f
+  _ifs=$IFS
+  IFS=$nl
+  # shellcheck disable=SC2086 # split on newlines, globbing off
+  set -- $OLD_OWNED
+  IFS=$_ifs
+  set +f
+  for _line in "$@"; do
+    if in_list "${_line#* }" "$SHIPPED"; then continue; fi
+    check_folders "${_line#* }"
+    _old=$_old${_line#* }$nl
+  done
+  exact_paths "$_old"
   choose_subjects
   REC_STATE=none
   if [ -f "$T/$REC" ]; then
