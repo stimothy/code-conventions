@@ -634,6 +634,11 @@ check "--help succeeds" rc_is 0
 
 line_endings() {
   _src=$(built)
+  # .gitattributes keeps seed/ at Unix line endings in every checkout. Drop
+  # that line here, so that the clone converts the seed as an older clone or
+  # a project without the line does, and the generator must still accept it.
+  grep -v '^seed/' "$_src/.gitattributes" >"$TMP/gitattributes" &&
+    cat "$TMP/gitattributes" >"$_src/.gitattributes" || return 1
   git -c init.defaultBranch=main init -q "$_src" &&
     git -C "$_src" add -A &&
     git -C "$_src" -c commit.gpgsign=false commit -q -m test &&

@@ -3,7 +3,7 @@ id: "0005"
 title: Rule files
 description: "How the conventions become Claude Code rule files in a committed seed/: the scope list and where each convention loads, the generator and its check, and what keeps the seed current."
 createdAt: 2026-12-21T22:41:14Z
-updatedAt: 2026-12-22T00:38:21Z
+updatedAt: 2026-12-22T03:14:21Z
 ---
 
 # Rule files
@@ -120,11 +120,11 @@ A link into another subject fails because a project that leaves that subject out
 
 ### Line endings
 
-On a computer where Git converts line endings, such as Windows with `core.autocrlf=true`, the conventions and the seed are checked out with a carriage return at the end of every line. The check ignores carriage returns when it compares a rule file with what it would write, so a checkout of a current seed passes. The generator gives the front matter the line endings of its convention, so that a rule file never mixes the two, and it does not rewrite a file that differs only in its line endings. `.gitattributes` keeps every `.sh` file at Unix line endings in every checkout, because a shell cannot run a script whose lines end in a carriage return.
+On a computer where Git converts line endings, such as Windows with `core.autocrlf=true`, the conventions are checked out with a carriage return at the end of every line, and so is the seed where `.gitattributes` does not keep it at Unix line endings, such as in a clone made before it did. The check ignores carriage returns when it compares a rule file with what it would write, so a checkout of a current seed passes. The generator gives the front matter the line endings of its convention, so that a rule file never mixes the two, and it does not rewrite a file that differs only in its line endings. `.gitattributes` keeps every `.sh` file at Unix line endings in every checkout, because a shell cannot run a script whose lines end in a carriage return. It keeps `seed/` at Unix line endings too, because the [installer](0006-installer.md) copies the seed's bytes into a project and records their hashes, so a seed with carriage returns would make every other checkout of that project see each installed file as edited.
 
 ### The test
 
-`scripts/test-build-seed.sh` tests the generator. It copies the generator into throwaway folders with small conventions, a scope list and a pointer rule of its own, so that it never depends on the real conventions. It covers a first run and a second run that changes nothing, the exact front matter of a scoped rule, an unscoped rule that equals its convention, the pointer rule, each fault and each refusal listed above, a failure of `awk` itself, and a Git checkout with `core.autocrlf=true`. It runs under `sh`, and under `dash` with `BUILD_SEED_TEST_SHELL=dash dash scripts/test-build-seed.sh`.
+`scripts/test-build-seed.sh` tests the generator. It copies the generator into throwaway folders with small conventions, a scope list and a pointer rule of its own, so that it never depends on the real conventions. It covers a first run and a second run that changes nothing, the exact front matter of a scoped rule, an unscoped rule that equals its convention, the pointer rule, each fault and each refusal listed above, a failure of `awk` itself, and a Git checkout with `core.autocrlf=true` whose `.gitattributes` leaves the seed to be converted. It runs under `sh`, and under `dash` with `BUILD_SEED_TEST_SHELL=dash dash scripts/test-build-seed.sh`.
 
 ## Keeping the seed current
 
