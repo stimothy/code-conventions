@@ -15,7 +15,7 @@ Owned means that the command updates each of these files whenever it runs. So th
 
 ## How the rules load
 
-Claude Code loads the rule files by itself, so no line in `CLAUDE.md` or `AGENTS.md` is needed. A rule file without front matter loads in every session, such as the conventions on architecture and naming, and the pointer rule. A rule file with `paths` front matter loads only when Claude reads or edits a file that matches one of its globs, such as the conventions on how code is written inside a source file, or those for components and stylesheets. Such a rule can be absent, such as for an edit made by a shell command or for a file with no extension, which is why the pointer rule loads always.
+Claude Code loads the rule files by itself, so no line in `CLAUDE.md` or `AGENTS.md` is needed. A rule file without front matter loads in every session, such as the conventions on architecture and naming, and the pointer rule. A rule file with `paths` front matter loads only when Claude reads or edits a file that matches one of its globs, such as the conventions on how code is written inside a source file, or those for components and stylesheets. Such a rule can be absent, such as for an edit made by a shell command or for a file with no extension, which is why the pointer rule loads always. The [table of where each convention loads](https://github.com/stimothy/code-conventions/blob/master/docs/design/0005-rule-files.md#where-each-convention-loads) lists every rule, and a rule file shows its own case: one with no `paths` front matter loads always.
 
 This folder, `.claude/code-conventions/`, is outside `.claude/rules/`, so this guide and the record load into no session.
 
@@ -56,7 +56,7 @@ A project that has no use for a subject of the conventions leaves it out, such a
 <clone>/bin/code-conventions --without databases
 ```
 
-The record keeps the choice, so later runs leave the subject out too. To bring it back, run the command with `--with databases`. Both options can be given more than once, and `--dry-run` shows what they would do. A first install lists each subject that can be left out, with how its rules load, so run it with `--dry-run` first to choose.
+The record keeps the choice, so later runs leave the subject out too. To bring it back, run the command with `--with databases`. Both options can be given more than once, and `--dry-run` shows what they would do. A first install lists each subject that can be left out, with how its rules load, so run it with `--dry-run` first to choose. Best leave a subject out on the first install, by giving `--without` then. On a later run its files are deleted only once the install is committed, and until then the command keeps them and reports them as untracked.
 
 Leaving a subject out deletes its installed files on the same terms as a file a new version no longer ships: only when it is unchanged and Git tracks it. The pointer rule and this guide belong to no subject, so they are always installed. `general` cannot be left out.
 
