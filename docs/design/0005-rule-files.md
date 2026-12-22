@@ -1,0 +1,133 @@
+---
+id: "0005"
+title: Rule files
+description: "How the conventions become Claude Code rule files in a committed seed/: the scope list and where each convention loads, the generator and its check, and what keeps the seed current."
+createdAt: 2026-12-21T22:41:14Z
+updatedAt: 2026-12-22T00:38:21Z
+---
+
+# Rule files
+
+The conventions are meant to reach other projects as [Claude Code rule files](https://code.claude.com/docs/en/memory#organize-rules-with-clauderules), so that the agents working there follow them. A rule file is a Markdown file in a project's `.claude/rules/`. Claude Code loads one without front matter in every session, and one with `paths` front matter only when a file that matches one of its globs is read or edited.
+
+`conventions/` stays the only place a convention is written. A generator, `scripts/build-seed.sh`, turns each convention into a rule file in `seed/rules/code-conventions/`, which is committed. `seed/` mirrors what lands in a project's `.claude/`, so `seed/rules/code-conventions/` is meant to become the project's `.claude/rules/code-conventions/`. An installer that copies it there and records what it installed is still to be built. Until it lands, a person can copy the folder into a project by hand.
+
+The diagram shows the path of one convention into the seed.
+
+```mermaid
+flowchart LR
+    convention["Author writes conventions/subject/topic.md"] --> generator["Generator adds the front matter"]
+    scopes["Author adds its line to seed-sources/scopes.txt"] --> generator
+    generator --> seed["Generator writes seed/rules/code-conventions/subject/topic.md"]
+    seed --> commit["Author commits seed/ with the convention"]
+```
+
+## The seed
+
+The generator writes one rule file for each convention, at `seed/rules/code-conventions/<subject>/<topic>.md`, with the subject folders and file names of `conventions/`. A rule file holds its convention's text unchanged. When the convention loads by path, the generator puts `paths` front matter in front of it, as a YAML list of quoted globs followed by a blank line, and adds nothing else. When the convention loads always, the rule file is identical to the convention. `conventions/README.md` is the guide to the conventions, not a convention, and is not copied.
+
+Beside the subject folders lies the pointer rule, `seed/rules/code-conventions/overview.md`. It is not a convention, and it loads always. It says that the conventions in the folder load when a matching file is read, and that an agent that writes or reviews code without having seen them reads them first. It names no files, so that it never needs to change when a convention is added. It is written by hand in `seed-sources/overview.md`, and the generator copies it unchanged, so that everything under `seed/rules/` is generated and the check covers the pointer rule too.
+
+`seed/rules/` is never edited by hand: an edit there is lost on the next run, and the check reports it. `.gitattributes` marks `seed/rules/**` as generated, so that GitHub collapses the second copy of a convention in a diff. The seed was chosen over generating the files at install time because it keeps a `seed/` folder that is copied over, because a pull request shows the front matter and globs that a project will get, and because it can still become generation at install time later without moving any installed file ([D0032](../decisions/2026-12-21.md#d0032-generate-the-rule-files-into-a-committed-seed)). Its cost is a second copy of every convention, which every edit to a convention shows twice.
+
+The names `seed/rules/code-conventions/` and `.claude/rules/code-conventions/` are fixed once the first project installs, because an installer finds an earlier installation by them ([D0037](../decisions/2026-12-21.md#d0037-names-of-the-installer-and-its-folders)). This repository does not install the conventions on itself ([D0036](../decisions/2026-12-21.md#d0036-installer-details)).
+
+## The scope list
+
+[seed-sources/scopes.txt](../../seed-sources/scopes.txt) gives each convention its scope. It is plain text, read line by line:
+
+- A blank line, or one that starts with `#`, is ignored.
+- `define <name> <glob>...` names a list of globs once, such as the shared list of source files, `source-files`.
+- `<subject>/<topic>.md always` makes the convention load in every session, with no front matter.
+- `<subject>/<topic>.md <glob>...` makes it load when a file that matches one of the globs is read or edited. A glob written as `@<name>` stands for every glob of that definition, in order.
+
+The fields of a line are separated by spaces, not commas, because a brace glob such as `**/*.{ts,tsx}` holds commas. Every convention has exactly one line. The pointer rule has none, because it always loads. A glob is relative to the project's root, and holds only letters, digits and the characters `. _ - / * { } ,`, which is all a glob of this list needs and keeps the quoted YAML simple. The globs of a line become the items of the `paths` list in the order they are written.
+
+## Where each convention loads
+
+Each convention loads in one of three ways, decided rule by rule and not by its folder ([D0033](../decisions/2026-12-21.md#d0033-scope-of-each-convention)):
+
+- **Always**, when an agent that never opens a source file would still need it, or when the choice it governs is made before the file it lands in exists: structure, placement, names, the order of work, which tests to write, and a failed check.
+- **For source files**, when it governs how code is written inside a file. These conventions share one list of source-file extensions, which the scope list defines once as `source-files`.
+- **For one kind of file**, when it governs that kind, such as stylesheets.
+
+| Convention | Loads | Globs |
+| --- | --- | --- |
+| `general/architecture.md` | Always | |
+| `general/design-principles.md` | Always | |
+| `general/directories.md` | Always | |
+| `general/naming.md` | Always | |
+| `general/testing.md` | Always | |
+| The pointer rule, `overview.md` | Always | |
+| `general/data-objects.md` | For source files | `source-files` |
+| `general/docblocks.md` | For source files | `source-files` |
+| `general/file-layout.md` | For source files | `source-files` |
+| `general/types.md` | For source files | `source-files` |
+| `general/test-structure.md` | For source files | `source-files` |
+| `databases/queries.md` | For source files | `source-files` |
+| `web-apps/components.md` | For one kind of file | Component files, files in a `components` folder, and HTML |
+| `web-apps/testing.md` | For one kind of file | Test files of JavaScript and TypeScript, `__tests__` folders, and component files |
+| `web-apps/theming.md` | For one kind of file | Stylesheets, component files, theme files and folders, the Tailwind configuration, and HTML |
+
+The scope list holds the exact globs. Every glob starts with `**/`, so it matches in the packages of a monorepo as well as at the root. The rules that load always come to about 21,600 characters, roughly 5,200 tokens, in every session.
+
+The working rules of testing load always, because which tests to write is decided before a test file exists. The structure of a test loads for every source file and not for test files only, because an agent working test-first writes a new test file before a rule scoped to test files could arrive, and because some languages keep tests inside source files. The database convention loads for every source file, because a query can be written in any of them, including the controllers it is meant to keep queries out of. A project without a database is meant to leave that subject out when it installs, which the installer will offer ([D0034](../decisions/2026-12-21.md#d0034-a-project-leaves-subjects-out)).
+
+A scope is cheap to change: one line of the scope list, a regenerated seed and a release. A change that alters only where a convention loads is a `fix:` with `release:patch`, and a scope never reaches further than the convention's opening sentences say it covers ([D0035](../decisions/2026-12-21.md#d0035-release-label-of-a-scope-change)).
+
+### Why the pointer rule loads always
+
+A rule that loads by path can be silently absent: for a language missing from the shared list, for a file with no extension, for a change seen only as a diff, for the first file of a new project, for an edit made by a shell command, and after a conversation is compacted. A project cannot add globs to an installed rule. The pointer rule, which loads in every session, tells an agent in any of these cases to read the conventions it has not seen.
+
+### Known misses and facts not confirmed
+
+Two misses are known and accepted:
+
+- React written in `.js` files outside a `components` folder does not load the web-app rules, because `**/*.js` would load them in every backend JavaScript project.
+- Generated or vendored files match the shared list of source files, so the rules scoped to it also load for them. That is harmless.
+
+Two facts about Claude Code are not confirmed: whether it matches globs with regard to letter case, and whether `**/` reaches into folders whose names start with a dot. Until both are confirmed, a scoped rule may stay absent for a file whose extension is written in capitals, such as `App.TSX`, or for a file in a folder such as `.storybook/`.
+
+## The generator and its check
+
+`scripts/build-seed.sh` is a POSIX `sh` script that needs only standard tools. Run without arguments, it first checks the sources, then builds every rule file in a temporary folder, and then brings `seed/rules/` in line with it: it writes each rule file that is missing or differs, and removes every other file under `seed/rules/`, such as the rule file of a convention that was removed. A file that is already current is not written again, so a second run changes nothing. When the sources are not valid, it writes nothing.
+
+`scripts/build-seed.sh --check` writes nothing in the repository. It exits with status 1, naming each fault, when:
+
+- a source is a symbolic link, at any level: `conventions/`, any entry at the top of it such as a subject folder, a convention, `seed-sources/`, the scope list or the pointer rule, because a link could bring in text from outside the repository;
+- `conventions/`, the pointer rule or the scope list is missing, `conventions/` holds no convention, a convention is not a plain file, or its name holds a character other than letters, digits, `.`, `_` and `-`;
+- a convention starts with front matter of its own, which would override the scope list;
+- a definition in the scope list has no glob, a name that is not in lower-case kebab-case, or the name of an earlier definition;
+- a convention has no line in the scope list or a second one, a line names no convention or gives no scope, or a line uses a name that is not defined;
+- a glob holds a character other than those listed in [The scope list](#the-scope-list);
+- a link in a convention would not resolve once installed;
+- a link goes from one subject into another subject other than `general`;
+- a file under `seed/rules/` is missing, differs from what the generator would write, or has no source;
+- `seed/` or `seed/rules/` is a symbolic link, `seed/rules` is not a folder, or anything under `seed/rules/` is a symbolic link or has a name with a character other than letters, digits, `.`, `_` and `-`.
+
+The generator reads the names under `seed/rules/` one per line and removes the files that have no source by those names. A name holding a newline could then name another path, and a symbolic link could lead out of the repository, so in both modes the generator compares and removes nothing while either is there, and such a file is removed by hand.
+
+The installed folder holds the conventions without their guide, so a relative link in a convention must lead to another convention. A link to `conventions/README.md`, to a file outside `conventions/` or to a file that does not exist fails the check, and so does an absolute path. Links to other sites, links to a heading of the same file, and text in code blocks and code spans are not checked. The check reads the file line by line, and it reads only inline links, whose target ends at the first space, tab or closing parenthesis, and reference definitions written on one line. It does not read raw HTML such as `<a href>`, a link split over two lines, a target with spaces inside the parentheses, or a reference definition inside a quote or a list item. A reviewer checks such links by eye.
+
+The check tells code from text as follows:
+
+- On one line, a code span runs from a run of backticks to the next run of the same length. A backtick after a backslash opens none, and a run with no closing run on its line stays text, so on one line the check reads as text whatever it cannot place in a span.
+- A fence opens on a line indented at most three spaces that starts with three or more backticks or tildes. A backtick fence whose info string holds a backtick is not a fence. The fence closes on a line indented at most three spaces that holds only a run of the same character, at least as long as the opening run.
+
+The check follows fences only as lines at the top level of the file. Inside a list item or a quote it can take code for text and fail on an example link, such as one in a fence indented four spaces or more. It can also take text for code and skip a real link, such as after a fence that is opened on a list marker line, closed deeper than three spaces, or never closed before its list item ends. A code span that continues over a line break is not seen, so on the next line the check can pair the backticks differently from a renderer, and then fail on an example link or skip a real one. A reviewer checks the links in such places by eye, and an example link in a convention is written in a code span on one line or in a fence at the top level.
+
+A link into another subject fails because a project that leaves that subject out would get a broken link. `general` cannot be left out, so a link into it is always safe. The check looks at the file a link leads to, not at the heading it names.
+
+### Line endings
+
+On a computer where Git converts line endings, such as Windows with `core.autocrlf=true`, the conventions and the seed are checked out with a carriage return at the end of every line. The check ignores carriage returns when it compares a rule file with what it would write, so a checkout of a current seed passes. The generator gives the front matter the line endings of its convention, so that a rule file never mixes the two, and it does not rewrite a file that differs only in its line endings. `.gitattributes` keeps every `.sh` file at Unix line endings in every checkout, because a shell cannot run a script whose lines end in a carriage return.
+
+### The test
+
+`scripts/test-build-seed.sh` tests the generator. It copies the generator into throwaway folders with small conventions, a scope list and a pointer rule of its own, so that it never depends on the real conventions. It covers a first run and a second run that changes nothing, the exact front matter of a scoped rule, an unscoped rule that equals its convention, the pointer rule, each fault and each refusal listed above, a failure of `awk` itself, and a Git checkout with `core.autocrlf=true`. It runs under `sh`, and under `dash` with `BUILD_SEED_TEST_SHELL=dash dash scripts/test-build-seed.sh`.
+
+## Keeping the seed current
+
+No workflow runs the generator's check yet. Whether one should, and whether it is required, is the Commander's to decide in the open question Q0005. Until then, the guard before a merge is a written step in [CLAUDE.md](../../CLAUDE.md#git-and-pull-requests), like the Markdown linter's: `scripts/build-seed.sh --check` runs after the last rebase onto `master` and before a pull request that touches `conventions/`, `seed-sources/`, `scripts/build-seed.sh` or `seed/` is marked ready, also on a branch that predates the seed. It is the Forgemaster's step when building and the Quartermaster's when rebasing. It is not a required check.
+
+A stale seed that slips past that step merges and is released. The planned installer will run the check in its clone and refuse to install from a stale seed, so that such a version never reaches a project, and the next version repairs it with a `fix:` and `release:patch`. Two branches that both change a convention can conflict in `seed/`. Such a conflict is resolved by running the generator, never by editing the seed by hand.

@@ -14,7 +14,14 @@ For anything larger than a small fix, open an issue first, so that the idea can 
 
 1. Fork the repository and create a branch in your fork.
 2. Make your change, and keep it to one topic. Update any documentation the change affects. If you add or change a convention, follow [the guide to the conventions](conventions/README.md).
-3. If you changed a Markdown file, lint it. This needs [Node.js](https://nodejs.org/) 22 or later. Install the linter once, then run it:
+3. If you added, changed or removed a convention, regenerate the rule files in `seed/rules/`, which are built from the conventions and never edited by hand. A new convention first needs its line in `seed-sources/scopes.txt`, which [Rule files](docs/design/0005-rule-files.md) explains. Then run the generator, and commit `seed/` together with your change:
+
+   ```sh
+   scripts/build-seed.sh
+   ```
+
+   `scripts/build-seed.sh --check` tells you whether the seed is current, and writes nothing. If you changed the generator itself, also run its test with `sh scripts/test-build-seed.sh`. The generator needs only a POSIX shell, and its test also needs Git.
+4. If you changed a Markdown file, lint it. This needs [Node.js](https://nodejs.org/) 22 or later. Install the linter once, then run it:
 
    ```sh
    npm ci --ignore-scripts
@@ -22,9 +29,9 @@ For anything larger than a small fix, open an issue first, so that the idea can 
    ```
 
    `npm run lint:md:fix` fixes what can be fixed automatically. The same check runs on every pull request, and it must pass on a branch that contains the latest `master` before the pull request can merge.
-4. Open a pull request against `master` and fill in the template. Write its title in the [Conventional Commits](https://www.conventionalcommits.org/) form, such as `docs: explain the setup`. Pull requests are squash merged, so the title becomes the commit message.
-5. Leave the `release-label` check to the maintainer. It fails until the maintainer gives the pull request a label that says what kind of release it becomes, so you need not worry when it fails at first.
-6. Answer the review comments. CodeRabbit, an automated reviewer, may also comment, and its comments are answered like any other. Every review conversation must be resolved before the pull request can be merged.
+5. Open a pull request against `master` and fill in the template. Write its title in the [Conventional Commits](https://www.conventionalcommits.org/) form, such as `docs: explain the setup`. Pull requests are squash merged, so the title becomes the commit message.
+6. Leave the `release-label` check to the maintainer. It fails until the maintainer gives the pull request a label that says what kind of release it becomes, so you need not worry when it fails at first.
+7. Answer the review comments. CodeRabbit, an automated reviewer, may also comment, and its comments are answered like any other. Every review conversation must be resolved before the pull request can be merged.
 
 The `master` branch changes only by pull request. The maintainer reviews and merges them, and [each merge is released automatically](docs/design/0004-releases.md).
 
