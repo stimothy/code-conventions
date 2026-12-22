@@ -1595,7 +1595,7 @@ write_fails() {
 }
 write_fails "a copy that fails half way" cat "$NEW_NAMING" "the copy failed" partial
 check "27. ... (the stand-in cat wrote part of the copy and failed)" out_has "cat: a stand-in failure"
-# Only a file with an execute permission is given its permissions by chmod.
+# The new copy of every file that exists is given its permissions by chmod.
 write_fails "a chmod that fails" chmod "$NAMING.tmp" "cannot give the new copy the file's permissions" "" 750
 write_fails "a move that fails" mv "$NAMING.tmp" "cannot move $NAMING.tmp over it"
 write_fails "a folder that cannot be made" mkdir "$RULES/general" "cannot create its folder"
