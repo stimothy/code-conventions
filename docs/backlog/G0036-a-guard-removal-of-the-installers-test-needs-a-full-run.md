@@ -18,7 +18,7 @@ createdAt: 2026-12-22T19:14:38Z
 For the change to the installer's writes, which D0063 decides, these were not run on the final code:
 
 - the removal of the record's check before its open, which by reading fails a case that existed before;
-- the installer's test under `bash`, and under `dash` on this computer. The hosted checks run it under `dash` on Ubuntu.
+- the installer's test in full on macOS after the last fixes, under any shell, and in full under `bash` at any point. The hosted check ran it in full under `dash` on Ubuntu.
 
 Several full runs side by side also disturb each other on macOS: under load, a test of `/dev/fd` sometimes tells nothing for an ordinary file, as D0065 describes.
 
