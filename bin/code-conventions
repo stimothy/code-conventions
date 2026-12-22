@@ -875,20 +875,17 @@ rule_globs() {
 # loads.
 print_new_subject() {
   say "  new      subject $1, installed by default; leave it out with --without $1"
+  _s=$1
   set -f
   _ifs=$IFS
   IFS=$nl
   # shellcheck disable=SC2086 # split on newlines, globbing off
-  set -- "$1" $OWNED
+  set -- $OWNED
   IFS=$_ifs
   set +f
-  _s=$1
-  shift
   for _p in "$@"; do
-    case $_p in
-      "$RULES/$_s"/*) ;;
-      *) continue ;;
-    esac
+    subject_of "$_p"
+    [ "$REPLY" = "$_s" ] || continue
     src_of "$_p"
     rule_globs "$REPLY"
     if [ -z "$REPLY" ]; then

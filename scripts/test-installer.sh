@@ -1206,6 +1206,13 @@ check "26. ... says so" out_has "without  databases (left out; bring it back wit
 check "26. ... announces no subject" out_lacks "new      subject"
 check "26. ... changes nothing" out_has "Done. Nothing changed."
 check "26. ... and the record still leaves it out" grep -q '^without databases$' "$R/$REC"
+check "26. ... and does not bring it back" out_lacks "with     databases"
+run "$R" --without databases "$R"
+check "26. --without a subject already left out: exits 0" rc_is 0
+check "26. ... the record leaves it out once" test "$(grep -c '^without databases$' "$R/$REC")" -eq 1
+check "26. ... and changes nothing" out_has "Done. Nothing changed."
+run "$R" "$R"
+check "26. ... and the next plain run changes nothing" out_has "Done. Nothing changed."
 run "$R" --with web-apps "$R"
 check "26. --with a subject that is not left out changes nothing" out_has "Done. Nothing changed."
 before=$(tree_sum "$R")
@@ -1303,13 +1310,14 @@ run "$R" "$R"
 check "26. ... and back on a version that has it, it is still left out" test ! -e "$R/$RULES/databases"
 check "26. ... which the plan says" out_has "without  databases (left out; bring it back with --with databases)"
 
-# A later version that adds a subject announces it.
-C11=$TMP/clone-extra
+# A later version that adds a subject announces it. Its name, web, is the start
+# of another subject's, web-apps.
+C11=$TMP/clone-web
 make_clone "$C11"
-mkdir "$C11/conventions/extra"
-printf '%s\n' "# Always" "" "A rule." "" '  - "not-a-glob"' >"$C11/conventions/extra/always.md"
-printf '%s\n' "# Scoped" "" "A rule." "" "---" '  - "not-a-glob"' >"$C11/conventions/extra/scoped.md"
-printf '%s\n' "extra/always.md always" "extra/scoped.md **/*.zz **/zz/**" >>"$C11/seed-sources/scopes.txt"
+mkdir "$C11/conventions/web"
+printf '%s\n' "# Always" "" "A rule." "" '  - "not-a-glob"' >"$C11/conventions/web/always.md"
+printf '%s\n' "# Scoped" "" "A rule." "" "---" '  - "not-a-glob"' >"$C11/conventions/web/scoped.md"
+printf '%s\n' "web/always.md always" "web/scoped.md **/*.zz **/zz/**" >>"$C11/seed-sources/scopes.txt"
 regenerate "$C11"
 R=$TMP/r26f
 newrepo "$R"
@@ -1318,17 +1326,17 @@ commit_all "$R"
 before=$(tree_sum "$R")
 run_with "$C11/bin/code-conventions" "$R" --dry-run "$R"
 check "26. --dry-run from a version with a new subject: exits 0" rc_is 0
-check "26. ... announces it" out_has "new      subject extra, installed by default; leave it out with --without extra"
-check "26. ... names its rule that loads always" out_has "             extra/always.md loads always"
-check "26. ... prints the globs of the other" out_has "             extra/scoped.md loads for **/*.zz **/zz/**"
+check "26. ... announces it" out_has "new      subject web, installed by default; leave it out with --without web"
+check "26. ... names its rule that loads always" out_has "             web/always.md loads always"
+check "26. ... prints the globs of the other" out_has "             web/scoped.md loads for **/*.zz **/zz/**"
 check "26. ... reads only the front matter" out_lacks "not-a-glob"
-check "26. ... and lists only the new subject's rules" sh -c "! grep -e '^             general/' -e '^             databases/' -e '^             overview.md' '$OUT'"
+check "26. ... and lists only the new subject's rules" sh -c "! grep -e '^             general/' -e '^             databases/' -e '^             overview.md' -e '^             web-apps/' '$OUT'"
 check "26. ... announces no subject already installed" out_lacks "new      subject databases"
 check "26. ... nor general" out_lacks "new      subject general"
 check "26. ... nor a subject left out" out_lacks "new      subject web-apps"
 check "26. ... and changes nothing" test "$(tree_sum "$R")" = "$before"
 run_with "$C11/bin/code-conventions" "$R" "$R"
-check "26. a run from that version announces it too" out_has "new      subject extra, installed by default"
+check "26. a run from that version announces it too" out_has "new      subject web, installed by default"
 check "26. ... and installs it" others_installed "$R" web-apps "$C11"
 commit_all "$R"
 run_with "$C11/bin/code-conventions" "$R" "$R"
@@ -1337,11 +1345,37 @@ R=$TMP/r26g
 newrepo "$R"
 run "$R" "$R"
 commit_all "$R"
-run_with "$C11/bin/code-conventions" "$R" --without extra "$R"
+before=$(tree_sum "$R")
+run_with "$C11/bin/code-conventions" "$R" --dry-run "$R"
+check "26. --dry-run with web-apps installed: a new subject web is still announced" out_has "new      subject web, installed by default"
+check "26. ... with its own rules" out_has "             web/always.md loads always"
+check "26. ... and no rule of web-apps" sh -c "! grep '^             web-apps/' '$OUT'"
+check "26. ... and web-apps is not announced" out_lacks "new      subject web-apps"
+check "26. ... and changes nothing" test "$(tree_sum "$R")" = "$before"
+run_with "$C11/bin/code-conventions" "$R" --without web "$R"
 check "26. a new subject left out at once: exits 0" rc_is 0
-check "26. ... is not installed" test ! -e "$R/$RULES/extra"
-check "26. ... nor announced" out_lacks "new      subject extra"
-check "26. ... and the plan says it is left out" out_has "without  extra (left out from now on; bring it back with --with extra)"
+check "26. ... is not installed" test ! -e "$R/$RULES/web"
+check "26. ... nor announced" out_lacks "new      subject web"
+check "26. ... and the plan says it is left out" out_has "without  web (left out from now on; bring it back with --with web)"
+
+# Subjects given twice, and out of order, are recorded once each, in order.
+R=$TMP/r26h
+newrepo "$R"
+run "$R" --without web-apps --without databases --without web-apps "$R"
+check "26. --without web-apps --without databases --without web-apps: exits 0" rc_is 0
+check "26. ... records each subject once, in order of name" test "$(grep '^without' "$R/$REC")" = "without databases${nl}without web-apps"
+
+# A seed file of a subject left out is checked for carriage returns too.
+C12=$TMP/clone-crlf-subject
+make_clone "$C12"
+f=rules/code-conventions/databases/queries.md
+sed 's/$/'"$(printf '\r')"'/' "$C12/seed/$f" >"$TMP/crlf-seed" && cat "$TMP/crlf-seed" >"$C12/seed/$f"
+R=$TMP/r26i
+newrepo "$R"
+run_with "$C12/bin/code-conventions" "$R" --without databases "$R"
+check "26. a carriage return in a seed file of a subject left out stops the run" rc_is 1
+check "26. ... and names the file" out_has "the clone's seed/$f holds a carriage return"
+check "26. ... and writes nothing" test ! -e "$R/.claude"
 
 echo
 echo "$PASSED passed, $FAILED failed (installer run with $SH)."
