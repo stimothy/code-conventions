@@ -94,7 +94,7 @@ import { InvoiceService } from "./invoice-service";
 import { InvoiceRepository } from "./invoice-repository";
 
 // database-invoice-repository.ts
-import { database } from "./database";
+import { Database } from "./database";
 import { InvoiceRepository } from "./invoice-repository";
 ```
 
@@ -102,7 +102,7 @@ Bad:
 
 ```typescript
 // invoice-controller.ts
-import { database } from "./database";
+import { Database } from "./database";
 ```
 
 ## Import a topic only through its public way in

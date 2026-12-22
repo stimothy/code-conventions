@@ -23,14 +23,14 @@ The table gives examples of these formats. For any other language, use that lang
 Good, in TypeScript:
 
 ```typescript
-/** How long a user can be idle before they have to sign in again. */
-export const SESSION_TIMEOUT_MINUTES = 30;
+/** How many cents make one euro, for turning prices kept in cents into euros. */
+export const CENTS_PER_EURO = 100;
 ```
 
 Bad:
 
 ```typescript
-export const SESSION_TIMEOUT_MINUTES = 30;
+export const CENTS_PER_EURO = 100;
 ```
 
 ## Say what the signature cannot

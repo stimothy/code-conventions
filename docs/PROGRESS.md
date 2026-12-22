@@ -9,7 +9,7 @@ It is not a changelog or a history.
 
 This section lists work being done now.
 
-- The corrections that the final review of the conventions series confirmed and that need no decision: B0016, B0017, B0018, B0019 and G0033 of the [backlog](BACKLOG.md).
+- The corrections that the final review of the conventions series confirmed and that need no decision: B0016 and B0017 of the [backlog](BACKLOG.md).
 - Fixes to the installer from the [backlog](BACKLOG.md), one small change at a time.
 
 ## Waiting on the Commander

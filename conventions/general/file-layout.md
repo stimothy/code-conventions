@@ -57,7 +57,7 @@ Constants come first, so that the fixed values a file works with are at its top,
 
 Functions include methods. Getters and setters are functions, and go with the other functions of their visibility. Imports stay above the constants, because many languages expect them first.
 
-A constant that belongs to a class goes at the top of that class, and the rest of the class follows in the same order. In a class, static members come before instance members, so static properties come before instance properties. In the same way, static methods come first among the functions of their visibility, so that a class reads the same way from its properties to its functions. Whether one file holds several classes, and where a type declared inside a class goes, is left to the custom of the language.
+A constant that belongs to a class goes at the top of that class, and the rest of the class follows in the same order, except for a type declared inside it. In a class, static members come before instance members, so static properties come before instance properties. In the same way, static methods come first among the functions of their visibility, so that a class reads the same way from its properties to its functions. Whether one file holds several classes, and where a type declared inside a class goes, is left to the custom of the language.
 
 In a module, public means exported and private means not exported. A module has no protected members.
 
