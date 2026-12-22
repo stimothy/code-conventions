@@ -64,6 +64,8 @@ What is hidden behind a boundary can change without changing the code outside it
 
 Access the data layer only through the repository layer, and the repository layer only through the service layer. Controllers and actions never import the data layer directly. Lower layers never import higher ones, so a repository never imports a service.
 
+The layers sit inside each topic, not in top-level folders by kind, because [Directories](directories.md#organize-directories-by-major-topic) organizes by topic.
+
 From the highest layer to the lowest:
 
 - **Controllers and actions:** the code that receives a request, passes the work on and answers.
