@@ -16,12 +16,12 @@ An item's priority reflects how important it is and how much it affects the proj
 
 | ID | Area | Defect | Priority | Found By | Created At |
 | --- | --- | --- | --- | --- | --- |
-| [B0005](backlog/B0005-name-that-differs-only-by-case-taken-for-an-installed-path.md) | Installer | On a file system that ignores letter case, the installer takes a file or folder whose name differs only by case from an installed path for that path, and its plan lists the same file once to update and once to leave. | C4 | Assayer | 2026-12-22T07:29:32Z |
 
 ## Gaps
 
 | ID | Area | Gap | Priority | Found By | Created At |
 | --- | --- | --- | --- | --- | --- |
+| [B0015](backlog/B0015-installer-compares-paths-in-the-letter-case-they-were-typed.md) | Installer | Under `sh` and `bash` on macOS the installer compares paths in the letter case they were typed, so its refusal of the home folder misses a path typed in another case. | C3 | Proofmaster | 2026-12-22T15:53:04Z |
 | [G0004](backlog/G0004-kinds-of-members-and-import-order-in-file-layout.md) | Conventions | File layout has no place for several kinds of members, and does not say what imports are sorted by. | C3 | Proofmaster | 2026-12-21T22:07:21Z |
 | [G0008](backlog/G0008-topics-with-no-convention.md) | Conventions | Four topics that a shared set of code conventions normally covers have no convention: error handling, secrets and configuration, formatting and linting, and naming style with file names. | C3 | Proofmaster | 2026-12-21T22:07:21Z |
 | [G0010](backlog/G0010-subjects-that-depend-on-each-other.md) | Conventions | Nothing tells a project which subjects of the conventions depend on each other, so a project can leave out a subject whose rules apply to it. | C4 | Proofmaster | 2026-12-21T22:18:32Z |
@@ -38,3 +38,4 @@ An item's priority reflects how important it is and how much it affects the proj
 | [G0026](backlog/G0026-pointer-rules-front-matter-and-links-are-not-checked.md) | Rule files | The generator checks neither the front matter nor the links of the pointer rule, so a pointer rule with `paths` front matter would load only by path, and a link in it could lead nowhere once installed. | C4 | Forgemaster | 2026-12-22T14:45:21Z |
 | [G0027](backlog/G0027-installer-does-not-break-up-a-runner-command-in-a-printed-name.md) | Installer | The installer replaces characters that do not print in a path it prints, but leaves `##[`, and drops what follows a newline in a name. | C4 | Forgemaster | 2026-12-22T14:45:21Z |
 | [G0028](backlog/G0028-link-check-is-slow-on-a-very-long-line.md) | Rule files | The generator's link check takes about two seconds for a line of 80,000 characters, and minutes for one of several megabytes. | C4 | Raider | 2026-12-22T14:45:21Z |
+| [G0029](backlog/G0029-misleading-advice-for-a-record-that-owns-a-path-through-a-case-variant.md) | Installer | A hand-edited record that owns a path whose folder or name differs only by case from another entry gets advice to rename the installer's own folder or file. | C4 | Raider | 2026-12-22T15:53:04Z |

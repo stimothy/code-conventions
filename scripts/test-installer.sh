@@ -1933,9 +1933,13 @@ check "30. ... and that the record was not saved" out_has "the install record $R
 # 31. On a file system that ignores letter case, a file whose name differs
 # from a temporary path only by case is never taken for a leftover: the run
 # stops before anything is written or deleted.
+# FOLDS_CASE is 1 on a file system that ignores letter case, which case 33
+# uses too.
 mkdir "$TMP/case-probe"
 : >"$TMP/case-probe/x"
-if [ -e "$TMP/case-probe/X" ]; then
+FOLDS_CASE=0
+if [ -e "$TMP/case-probe/X" ]; then FOLDS_CASE=1; fi
+if [ "$FOLDS_CASE" = 1 ]; then
   for f in "$RULES/general/NAMING.md.tmp" .claude/code-conventions/INSTALLED.txt.tmp; do
     R=$TMP/r31-$(basename "$f")
     newrepo "$R"
@@ -2007,6 +2011,186 @@ check "32. a removal of the emptied folder that fails: the run stops" rc_is 1
 check "32. ... and says why" out_has "cannot remove $RULES/databases, the folder that deleting $RULES/databases/queries.md left empty. Files before it may have been written, but the install record $REC was not saved."
 check "32. ... the file is deleted" test ! -e "$R/$RULES/databases/queries.md"
 check "32. ... and the record is unchanged" record_unchanged "$R"
+
+# 33. On a file system that ignores letter case, the installer never takes a
+# file or folder whose name differs only by case from a path it installs,
+# records or installs into for that path: the run stops before anything is
+# written or deleted, names what it found and says to rename or move it. On a
+# file system that tells case apart, such a name is a file the installer did
+# not write, which it leaves and reports.
+# case_renamed R FROM TO: rename FROM in R to TO, through a third name, so
+# that a rename that changes only the case works on any file system.
+case_renamed() { mv "$1/$2" "$1/$2.case" && mv "$1/$2.case" "$1/$3"; }
+# case_refused NAME FOUND OWN: check that the last run stopped, named FOUND
+# for OWN and wrote nothing.
+case_refused() {
+  check "33. $1: the run stops" rc_is 1
+  check "33. ... and names what it found" out_has "refusing to install: $2 differs only by letter case from $3, a path code-conventions installs, records or installs into, and this file system takes one for the other. Nothing was written or deleted."
+  check "33. ... and says to rename or move it" out_has "Rename or move $2, and run code-conventions again."
+  check "33. ... and nothing is written or deleted" test "$(tree_sum "$R")" = "$before"
+}
+if [ "$FOLDS_CASE" = 1 ]; then
+  echo "SKIP: 33. a name that differs only by case beside a missing installed path, left and reported (this file system ignores case)"
+  # Paths this version ships, a path of a subject left out included, the
+  # guide, the record and each folder on the way, installed and then renamed,
+  # with a newer version to install.
+  for v in "$NAMING $RULES/general/NAMING.md" "$RULES/general $RULES/General" \
+    "$GUIDE .claude/code-conventions/Readme.md" "$REC .claude/code-conventions/INSTALLED.txt" \
+    ".claude .Claude" "$RULES/databases $RULES/Databases --without"; do
+    set -f
+    # shellcheck disable=SC2086 # split on spaces, globbing off
+    set -- $v
+    set +f
+    R=$TMP/r33-$(echo "$2" | tr '/' '-')
+    newrepo "$R"
+    run "$R" "$R"
+    commit_all "$R"
+    case_renamed "$R" "$1" "$2"
+    before=$(tree_sum "$R")
+    if [ -n "${3:-}" ]; then
+      run_with "$C13/bin/code-conventions" "$R" --dry-run --without databases "$R"
+    else
+      run_with "$C13/bin/code-conventions" "$R" --dry-run "$R"
+    fi
+    case_refused "$2 for $1 (--dry-run)" "$2" "$1"
+    if [ -n "${3:-}" ]; then
+      run_with "$C13/bin/code-conventions" "$R" --without databases "$R"
+    else
+      run_with "$C13/bin/code-conventions" "$R" "$R"
+    fi
+    case_refused "$2 for $1" "$2" "$1"
+  done
+  # A folder and a file in it, both renamed: the folder is named, because it
+  # is checked before anything below it.
+  R=$TMP/r33-both
+  newrepo "$R"
+  run "$R" "$R"
+  commit_all "$R"
+  case_renamed "$R" "$NAMING" "$RULES/general/NAMING.md"
+  case_renamed "$R" "$RULES/general" "$RULES/General"
+  before=$(tree_sum "$R")
+  run_with "$C13/bin/code-conventions" "$R" --dry-run "$R"
+  case_refused "$RULES/General holding NAMING.md (--dry-run)" "$RULES/General" "$RULES/general"
+  # A project whose top folder holds so many names that their listing is
+  # larger than an environment variable or an argument may be, 128 KiB on
+  # Linux and 1 MiB in all on macOS: the refusal still names what it found.
+  R=$TMP/r33-big
+  newrepo "$R"
+  run "$R" "$R"
+  long=$(awk 'BEGIN { s = sprintf("%240s", ""); gsub(/ /, "x", s); print s }')
+  seq 1 5000 | sed "s|^|$R/$long|" | xargs touch
+  case_renamed "$R" .claude .Claude
+  before=$(tree_sum "$R/.Claude")
+  run "$R" --dry-run "$R"
+  check "33. .Claude in a top folder whose listing is larger than 1 MiB: the run stops" rc_is 1
+  check "33. ... and names what it found" out_has "refusing to install: .Claude differs only by letter case from .claude, a path code-conventions installs, records or installs into"
+  check "33. ... and says to rename or move it" out_has "Rename or move .Claude, and run code-conventions again."
+  check "33. ... and nothing is written in it" test "$(tree_sum "$R/.Claude")" = "$before"
+  # A link that leads nowhere, whose name differs only by case.
+  R=$TMP/r33-link
+  newrepo "$R"
+  run "$R" "$R"
+  commit_all "$R"
+  rm "$R/$NAMING"
+  ln -s "$TMP/no-such-file.md" "$R/$RULES/general/NAMING.md"
+  before=$(tree_sum "$R")
+  run_with "$C13/bin/code-conventions" "$R" "$R"
+  case_refused "a link that leads nowhere at $RULES/general/NAMING.md" "$RULES/general/NAMING.md" "$NAMING"
+  # Paths the record owns that the newer version in C2 no longer ships.
+  for v in "$RULES/web-apps/theming.md $RULES/web-apps/THEMING.md" "$RULES/databases $RULES/DataBases"; do
+    set -f
+    # shellcheck disable=SC2086 # split on spaces, globbing off
+    set -- $v
+    set +f
+    R=$TMP/r33-old-$(echo "$2" | tr '/' '-')
+    newrepo "$R"
+    run "$R" "$R"
+    commit_all "$R"
+    case_renamed "$R" "$1" "$2"
+    before=$(tree_sum "$R")
+    run_with "$C2/bin/code-conventions" "$R" "$R"
+    case_refused "$2 for $1, which the record owns and the newer version no longer ships" "$2" "$1"
+  done
+  # A folder copied by hand before the first run, under another case.
+  R=$TMP/r33-copied
+  newrepo "$R"
+  mkdir -p "$R/.claude/rules"
+  cp -R "$CLONE/seed/rules/code-conventions" "$R/.claude/rules/Code-Conventions"
+  commit_all "$R"
+  before=$(tree_sum "$R")
+  run "$R" "$R"
+  case_refused "a folder copied by hand as .claude/rules/Code-Conventions" .claude/rules/Code-Conventions "$RULES"
+else
+  echo "SKIP: 33. names that differ only by case, refused (this file system tells case apart)"
+  # Here NAMING.md is a file of its own beside naming.md, which the installer
+  # did not write: it writes naming.md, and leaves and reports NAMING.md.
+  R=$TMP/r33-apart
+  newrepo "$R"
+  run "$R" "$R"
+  commit_all "$R"
+  mv "$R/$NAMING" "$R/$RULES/general/NAMING.md"
+  cp "$R/$RULES/general/NAMING.md" "$TMP/r33-apart-own.md"
+  run_with "$C13/bin/code-conventions" "$R" "$R"
+  check "33. NAMING.md beside a missing naming.md, on a file system that tells case apart: exits 0" rc_is 0
+  check "33. ... naming.md is written with the newer version" cmp -s "$NEW_NAMING" "$R/$NAMING"
+  check "33. ... and the plan says so" out_has "write    $NAMING"
+  check "33. ... NAMING.md is left as it was" cmp -s "$TMP/r33-apart-own.md" "$R/$RULES/general/NAMING.md"
+  check "33. ... and reported" out_has "leave    $RULES/general/NAMING.md (code-conventions did not install it and does not ship it)"
+fi
+# A recorded folder that this version no longer ships and that is a symbolic
+# link stops the run before any listing reads through it, so the link, not a
+# name in the folder it leads to, is what the run names. On a file system
+# that ignores case, a name there that differs only by case would otherwise
+# be named.
+R=$TMP/r33-oldsub
+newrepo "$R"
+run "$R" "$R"
+mkdir "$TMP/outside-oldsub"
+echo "Outside." >"$TMP/outside-oldsub/X.md"
+ln -s "$TMP/outside-oldsub" "$R/$RULES/oldsub"
+echo "owned $(git -C "$R" hash-object --no-filters "$TMP/outside-oldsub/X.md") $RULES/oldsub/x.md" >>"$R/$REC"
+commit_all "$R"
+before=$(tree_sum "$R")
+run "$R" "$R"
+check "33. a recorded folder no longer shipped that is a link out of the project: the run stops" rc_is 1
+check "33. ... and says it is a link" out_has "refusing to touch $RULES/oldsub/x.md: $RULES/oldsub is a symbolic link. Nothing was written or deleted."
+check "33. ... and nothing is written or deleted" test "$(tree_sum "$R")" = "$before"
+check "33. ... and nothing outside is touched" test "$(ls "$TMP/outside-oldsub")" = X.md
+check "33. ... nor changed" grep -q '^Outside.$' "$TMP/outside-oldsub/X.md"
+# A record whose owned paths are larger together than an environment
+# variable or an argument may be is still checked for a path that differs
+# from a shipped one only by case.
+R=$TMP/r33-big-record
+newrepo "$R"
+run "$R" "$R"
+awk -v r="$RULES" -v h="$(git -C "$R" hash-object --no-filters "$R/$NAMING")" 'BEGIN {
+  s = sprintf("%56000s", ""); gsub(/ /, "y", s)
+  for (i = 1; i <= 20; i++) printf "owned %s %s/pad/%s%d.md\n", h, r, s, i
+  printf "owned %s %s/general/Naming.md\n", h, r
+}' >>"$R/$REC"
+commit_all "$R"
+before=$(tree_sum "$R")
+run "$R" --dry-run "$R"
+check "33. a record of more than 1 MiB that owns general/Naming.md: the run stops" rc_is 1
+check "33. ... and names the path" out_has "code-conventions never owns $RULES/general/Naming.md, which differs from a file it ships only by case"
+check "33. ... and nothing is written or deleted" test "$(tree_sum "$R")" = "$before"
+# A project folder that can be entered but not read cannot be shown to hold
+# no name that differs only by case, so the run stops and names it.
+if [ "$(id -u)" -eq 0 ]; then
+  echo "SKIP: 33. a project folder that cannot be read (running as root, who can read it anyway)"
+else
+  R=$TMP/r33-unreadable
+  newrepo "$R"
+  run "$R" "$R"
+  commit_all "$R"
+  before=$(tree_sum "$R")
+  chmod 311 "$R"
+  run "$R" --dry-run "$R"
+  chmod 755 "$R"
+  check "33. a project folder that cannot be read: the run stops" rc_is 1
+  check "33. ... with only the installer's message, which names the folder" test "$(cat "$OUT")" = "code-conventions: cannot list $R"
+  check "33. ... and nothing is written or deleted" test "$(tree_sum "$R")" = "$before"
+fi
 
 echo
 echo "$PASSED passed, $FAILED failed (installer run with $SH)."
