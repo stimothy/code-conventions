@@ -24,16 +24,27 @@
 # list misses a convention, names no convention or holds a bad glob, when a
 # subject's name would be refused by the installer, when two shipped paths
 # differ only in letter case, when a convention or the pointer rule holds a
-# carriage return that does not end a line, or when a link in a convention
-# would not resolve once installed or goes into a subject other than its own
-# and general. Both also stop when the guide seed/code-conventions/README.md,
-# which the installer copies too, is not a plain file in a real folder or
-# holds a carriage return. --check then fails when seed/rules/ differs from
-# what would be written, byte for byte, including a stray file there and a
-# carriage return, which the installer refuses. A carriage return that ends a
-# line of a convention or the pointer rule is removed, so that a checkout in
-# which Git converts the sources' line endings writes the same seed. The scope
-# list is read with all its carriage returns removed.
+# carriage return that does not end a line or a code fence line that does not
+# start the line, such as in a list item or a quote, when a convention, the
+# pointer rule or the scope list holds a NUL byte, when the scope list holds
+# another control character than a tab or a newline, or when a link in a
+# convention would not resolve once installed or goes into a subject other
+# than its own and general. Both also stop when the guide
+# seed/code-conventions/README.md, which the installer copies too, is not a
+# plain file in a real folder or holds a carriage return. --check then fails
+# when seed/rules/ differs from what would be written, byte for byte,
+# including a stray file there and a carriage return, which the installer
+# refuses. A carriage return that ends a line of a convention or the pointer
+# rule is removed, so that a checkout in which Git converts the sources' line
+# endings writes the same seed. The scope list is read with all its carriage
+# returns removed.
+#
+# Every message about a fault prints a name or a link target taken from the
+# repository on one line, with each character that does not print, a newline
+# among them, replaced by '?' and every '##[' printed as '#?[', so that such a
+# name cannot send escape codes to a terminal or a command to the runner of
+# GitHub Actions. The lines that name a rule file written or removed print it
+# as it is, because those names were checked to be plain first.
 #
 # It needs only a POSIX shell and standard tools.
 #
@@ -51,7 +62,19 @@ POINTER=overview.md
 FOLDER=code-conventions
 
 say() { printf '%s\n' "$*"; }
-err() { printf '%s: %s\n' "$PROG" "$*" >&2; }
+# one_line TEXT: print TEXT as one line, with each newline in it a '?'. A
+# message is one line, so a newline in it can only come from a name.
+one_line() {
+  printf '%s' "$*" | tr '\n' '?'
+  printf '\n'
+}
+# shown: copy standard input to standard output with each character that does
+# not print replaced by '?', as bin/code-conventions prints a path, and each
+# '##[' as '#?[', which the runner of GitHub Actions takes for a command
+# anywhere in a line. LC_ALL=C below makes every byte outside ASCII one that
+# does not print.
+shown() { sed -e 's/[^ -~]/?/g' -e 's/##\[/#?[/g'; }
+err() { one_line "$PROG: $*" | shown >&2; }
 die() {
   err "$*"
   exit 1
@@ -110,8 +133,16 @@ trap 'exit 1' HUP INT TERM
 
 ERRORS=$TMP/errors
 : >"$ERRORS"
-problem() { printf '%s\n' "$*" >>"$ERRORS"; }
+problem() { one_line "$*" >>"$ERRORS"; }
 cr=$(printf '\r')
+
+# has_nul FILE: succeed when FILE holds a NUL byte. tr reads every byte, while
+# the awk of macOS stops reading a line at a NUL byte, so the checks of a
+# convention or the pointer rule could miss what follows it on the line, which
+# the rule file still holds, and a line of the scope list could be read
+# differently on different systems.
+has_nul() { [ -n "$(tr -cd '\000' <"$1" | tr '\000' x)" ]; }
+NUL_TEXT="holds a NUL byte, at which the awk of some systems stops reading a line; remove it"
 
 # --- The sources -------------------------------------------------------------
 
@@ -180,8 +211,21 @@ sort -o "$TMP/conventions" "$TMP/conventions"
 # "define <name> <glob>..." or a convention's scope "<subject>/<topic>.md
 # always" or "<subject>/<topic>.md <glob or @name>...". Fields are separated by
 # spaces or tabs, because brace globs hold commas. The result is one line per
-# convention and glob, "<topic> <glob>", or "<topic> always".
+# convention and glob, "<topic> <glob>", or "<topic> always". Everything the
+# generation uses of the list is what this awk reads, so its checks read the
+# text that is used. A NUL byte is refused, because the awk of macOS stops
+# reading a line at one. Every other control character but a tab and a
+# newline is refused too, because it is not known whether every awk splits
+# fields at the same ones, such as a vertical tab or a form feed; tr, not awk,
+# finds them.
 tr -d '\r' <"$SCOPES" >"$TMP/scopes.txt"
+if has_nul "$TMP/scopes.txt"; then
+  problem "seed-sources/scopes.txt $NUL_TEXT"
+fi
+tr -cd '\001-\010\013-\037\177' <"$TMP/scopes.txt" >"$TMP/scopes.control"
+if [ -s "$TMP/scopes.control" ]; then
+  problem "seed-sources/scopes.txt holds a control character other than a tab, such as a vertical tab or a form feed, at which not every awk may split a line alike; remove it"
+fi
 awk -v known="$TMP/conventions" -v out="$TMP/scopes" '
 function bad(msg) { print "seed-sources/scopes.txt:" NR ": " msg }
 function glob_ok(g) { return g ~ /^[A-Za-z0-9._\/*{},-]+$/ }
@@ -271,13 +315,33 @@ awk '
 }
 END { exit 0 }' "$TMP/conventions" >>"$ERRORS" || die "awk failed while comparing the names of the conventions"
 
-# The links. Every relative link in a convention must lead to a convention, so
-# that it resolves once the conventions are installed without their guide, and
-# must stay in its own subject or go into general, which a project cannot
-# leave out. Links in fenced code blocks and code spans are not links.
-while IFS= read -r c; do
-  awk -v src="$c" -v known="$TMP/conventions" '
-function bad(t, msg) { print "conventions/" src ":" FNR ": the link to " t " " msg }
+# The text of the conventions and the pointer rule. read_text NAME FILE LINKS
+# reads FILE, called NAME in its messages, line by line, and adds a line to
+# the errors for each fault. Each of them may hold a carriage return only at
+# the end of a line, and a code fence only at the top level, where this check
+# follows it. With LINKS 1, for a convention, it also checks the links: every
+# relative link in a convention must lead to a convention, so that it resolves
+# once the conventions are installed without their guide, and must stay in its
+# own subject or go into general, which a project cannot leave out. Links in
+# fenced code blocks and code spans are not links. With LINKS 1 it also
+# refuses front matter, which would override the paths the scope list gives.
+# The pointer rule, read with LINKS 0, is not a convention: it has no line in
+# the scope list, it is in no subject, and it is written to name no files. A
+# NUL byte is refused before, because the awk of some systems stops reading a
+# line there.
+read_text() {
+  if has_nul "$2"; then
+    problem "$1 $NUL_TEXT"
+  fi
+  awk -v src="$1" -v links="$3" -v known="$TMP/conventions" '
+function bad(t, msg) { print src ":" FNR ": the link to " t " " msg }
+# nested: report a line that opens or closes a code fence anywhere but at the
+# start of the line, after indentation or the marker of a list item or a
+# quote. The check follows fences only as top-level lines, so it could read
+# code in a list item or a quote as text, or text as code, and miss a link.
+function nested() {
+  print src ":" FNR ": opens or closes a code fence after indentation or the marker of a list item or a quote, which the checks do not follow; start the fence at the beginning of the line, outside any list item or quote"
+}
 # strip_spans S: S without its code spans. A span runs from a run of n
 # backticks to the next run of exactly n. A backtick after a backslash opens
 # none, and a run with no closing run on the same line stays as text, so that
@@ -337,6 +401,7 @@ BEGIN {
   while ((getline line < known) > 0) conv[line] = 1
   close(known)
   subject = src
+  sub(/^conventions\//, "", subject)
   sub(/\/.*/, "", subject)
 }
 {
@@ -347,19 +412,31 @@ BEGIN {
   # read other text than the rule file holds, such as front matter after a
   # carriage return on the first line.
   if (index(line, "\r") > 0) {
-    print "conventions/" src ":" FNR ": holds a carriage return that does not end a line; remove it"
+    print src ":" FNR ": holds a carriage return that does not end a line; remove it"
     next
   }
-  if (FNR == 1 && line == "---") {
-    print "conventions/" src ":1: starts with front matter; a convention holds none, because the scope list gives its paths"
+  if (links && FNR == 1 && line == "---") {
+    print src ":1: starts with front matter; a convention holds none, because the scope list gives its paths"
     next
   }
   if (fence != "") {
     t = line
     sub(/^ ? ? ?/, "", t)
     sub(/[ \t]+$/, "", t)
-    if (length(t) >= flen && t ~ (fence == "`" ? "^`+$" : "^~+$")) fence = ""
+    if (length(t) >= flen && t ~ (fence == "`" ? "^`+$" : "^~+$")) {
+      fence = ""
+      if (line ~ /^ /) nested()
+    }
     next
+  }
+  # A line that would open or close a fence after indentation, a tab, or the
+  # marker of a list item or a quote. A backtick fence whose info string holds
+  # a backtick is not one.
+  if (match(line, /^([ \t>]|[-*+][ \t]|[0-9]+[.)][ \t])+(```|~~~)/)) {
+    t = substr(line, RLENGTH)
+    f = substr(t, 1, 1)
+    while (substr(t, 1, 1) == f) t = substr(t, 2)
+    if (f == "~" || index(t, "`") == 0) nested()
   }
   # A fence opens on a line indented at most three spaces. A backtick fence
   # whose info string holds a backtick is not one.
@@ -372,6 +449,7 @@ BEGIN {
       next
     }
   }
+  if (!links) next
   line = strip_spans(line)
   if (match(line, /^ ? ? ?\[[^]]+\]:[ \t]*/)) {
     t = substr(line, RSTART + RLENGTH)
@@ -395,16 +473,16 @@ BEGIN {
     check(t)
   }
 }
-END { exit 0 }' "$CONV/$c" >>"$ERRORS" || die "awk failed while reading conventions/$c"
-done <"$TMP/conventions"
+END { exit 0 }' "$2" >>"$ERRORS" || die "awk failed while reading $1"
+}
 
-# The pointer rule too may hold a carriage return only at the end of a line.
-if sed "s/$cr\$//" "$POINTER_SRC" | grep -q -- "$cr"; then
-  problem "seed-sources/$POINTER holds a carriage return that does not end a line; remove it"
-fi
+while IFS= read -r c; do
+  read_text "conventions/$c" "$CONV/$c" 1
+done <"$TMP/conventions"
+read_text "seed-sources/$POINTER" "$POINTER_SRC" 0
 
 if [ -s "$ERRORS" ]; then
-  sed "s/^/$PROG: /" "$ERRORS" >&2
+  shown <"$ERRORS" | sed "s/^/$PROG: /" >&2
   if [ "$MODE" = check ]; then
     die "the sources are not valid, so seed/rules/ was not compared. Fix them, run scripts/build-seed.sh and commit seed/."
   fi
@@ -473,9 +551,11 @@ fi
 # installer refuses the same.
 : >"$TMP/have"
 if [ -d "$RULES" ]; then
-  (cd "$RULES" && find . \( ! -type d ! -type f -o -name '*[!A-Za-z0-9._-]*' \) -print) >"$TMP/unsafe"
+  # Each such name is listed on one line, with each newline in it a '?'.
+  (cd "$RULES" && find . \( ! -type d ! -type f -o -name '*[!A-Za-z0-9._-]*' \) \
+    -exec sh -c 'for f do printf "%s" "$f" | tr "\n" "?"; printf "\n"; done' sh {} +) >"$TMP/unsafe"
   if [ -s "$TMP/unsafe" ]; then
-    sed -e 's|^\./||' -e "s|^|$PROG: seed/rules/|" "$TMP/unsafe" >&2
+    sed 's|^\./||' "$TMP/unsafe" | shown | sed "s|^|$PROG: seed/rules/|" >&2
     die "seed/rules/ holds a symbolic link, something that is neither a file nor a folder, or a name with a character other than letters, digits, '.', '_' and '-'. Nothing was compared or removed. Remove it by hand, then run scripts/build-seed.sh again."
   fi
   (cd "$RULES" && find . ! -type d) | sed 's|^\./||' | sort >"$TMP/have"
