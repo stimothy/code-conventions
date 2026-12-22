@@ -3,7 +3,7 @@ id: "0005"
 title: Rule files
 description: "How the conventions become Claude Code rule files in a committed seed/: the scope list and where each convention loads, the generator and its check, and what keeps the seed current."
 createdAt: 2026-12-21T22:41:14Z
-updatedAt: 2026-12-22T16:39:47Z
+updatedAt: 2026-12-22T18:02:57Z
 ---
 
 # Rule files

@@ -46,8 +46,7 @@ function parcelLabel(Parcel $parcel): string
     return "{$parcel->recipientName}, {$parcel->weightInGrams} g";
 }
 
-$parcel = new Parcel(recipientName: 'Ada Lovelace', weightInGrams: 1200);
-$label = parcelLabel($parcel);
+echo parcelLabel(new Parcel(recipientName: 'Ada Lovelace', weightInGrams: 1200));
 ```
 
 Bad:
@@ -59,6 +58,5 @@ function parcelLabel(array $parcel): string
     return "{$parcel['recipientName']}, {$parcel['weightInGrams']} g";
 }
 
-$parcel = ['recipientName' => 'Ada Lovelace', 'weightInGrams' => 1200];
-$label = parcelLabel($parcel);
+echo parcelLabel(['recipientName' => 'Ada Lovelace', 'weightInGrams' => 1200]);
 ```

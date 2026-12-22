@@ -16,15 +16,21 @@ Good:
 function add_tax(price)
     return price * 1.20
 
-quote_total = add_tax(quote_price)
-invoice_total = add_tax(invoice_price)
+function quote_total(quote)
+    return add_tax(quote.price)
+
+function invoice_total(invoice)
+    return add_tax(invoice.price)
 ```
 
 Bad:
 
 ```text
-quote_total = quote_price * 1.20
-invoice_total = invoice_price * 1.20
+function quote_total(quote)
+    return quote.price * 1.20
+
+function invoice_total(invoice)
+    return invoice.price * 1.20
 ```
 
 ## Focus on SOLID
