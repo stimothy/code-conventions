@@ -138,7 +138,7 @@ Plain data types made for sharing are the only thing the two share. A shared typ
 
 The API is then the one way into the backend, so the code behind it can change without breaking the frontend. Changing a table does not break a screen either, because the backend fills the shared type from whatever the table looks like.
 
-In the good version, `api` is the frontend's own code for calling the API, and `InvoiceSummary` is the only thing it shares with the backend.
+In the good version, `api` is the frontend's own code for calling the API, and `InvoiceSummary` is the only thing it shares with the backend. The answer of the API is outside data, so `loadInvoices` [checks it](data-objects.md#use-typed-objects-not-associative-arrays) as it turns it into `InvoiceSummary` objects, rather than giving it the type with `api.get<InvoiceSummary[]>`.
 
 Good, in TypeScript, with the shared type in `invoice-summary.ts`:
 
@@ -162,9 +162,30 @@ import { api } from "./api";
  * Loads the list of invoices for the signed-in customer.
  *
  * @throws {@link ApiError} if the API cannot be reached or refuses the request.
+ * @throws {@link TypeError} if the API answers with something other than a list of invoice summaries.
  */
 export async function loadInvoices(): Promise<InvoiceSummary[]> {
-  return api.get<InvoiceSummary[]>("/invoices");
+  const response: unknown = await api.get("/invoices");
+  if (!Array.isArray(response)) {
+    throw new TypeError("The API did not answer with a list of invoices.");
+  }
+
+  return response.map(toInvoiceSummary);
+}
+
+function toInvoiceSummary(item: unknown): InvoiceSummary {
+  if (
+    typeof item !== "object" ||
+    item === null ||
+    !("invoiceNumber" in item) ||
+    typeof item.invoiceNumber !== "string" ||
+    !("amountDueInCents" in item) ||
+    typeof item.amountDueInCents !== "number"
+  ) {
+    throw new TypeError("The API answered with an invoice summary that lacks a property or has one of the wrong type.");
+  }
+
+  return { invoiceNumber: item.invoiceNumber, amountDueInCents: item.amountDueInCents };
 }
 ```
 
