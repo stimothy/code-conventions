@@ -87,7 +87,7 @@ Never weaken, skip or change a test or another check to get past a failure. Chan
 
 Never decide alone to weaken or skip a check. If you think it is needed, present it to the Commander, the human who leads the project, who gives or refuses permission. Fixing a test or check that is written wrong needs no permission, as long as the fix does not weaken or skip it.
 
-Weakening a check includes loosening what a test asserts, turning off a lint rule, and lowering the [coverage mark](#focus-on-80-code-coverage) or leaving code out of the count to meet it.
+Weakening a check includes loosening what a test asserts, turning off a lint rule, and lowering the [coverage mark](#focus-on-80-code-coverage) or leaving code out of the count to meet it. Configuring a linter to fit the conventions when the project sets it up is not weakening a check, as [Formatting and linting](formatting-and-linting.md#use-a-formatter-and-a-linter) says.
 
 Changing a test because the code should now do something else is not getting past a failure. The changed test then leads the code, as in [TDD](#work-by-tdd-principles).
 
