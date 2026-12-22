@@ -149,10 +149,13 @@ all_owned_installed() {
 recorded_hash() { sed -n "s|^owned \([0-9a-f]*\) $2\$|\1|p" "$1/$REC"; }
 not_recorded() { ! grep -q " $2\$" "$1/$REC"; }
 # tree_sum DIR: print a checksum of every file and link in DIR outside .git.
+# find hands each name to the checksum itself, so a name that holds a newline
+# is never split; the sort only has to give the same order on the same tree.
 tree_sum() {
-  (cd "$1" && find . -path ./.git -prune -o \( -type f -o -type l \) -print | LC_ALL=C sort | while IFS= read -r _f; do
-    if [ -L "$_f" ]; then echo "$_f -> $(readlink "$_f")"; else cksum <"$_f" | sed "s|^|$_f |"; fi
-  done)
+  (cd "$1" && find . -path ./.git -prune -o \
+    -type f -exec sh -c 'for f; do printf "%s " "$f"; cksum <"$f"; done' sh {} + -o \
+    -type l -exec sh -c 'for f; do printf "%s -> %s\n" "$f" "$(readlink "$f")"; done' sh {} +) |
+    LC_ALL=C sort
 }
 # installed_files DIR: print every file under DIR/.claude, sorted.
 installed_files() { (cd "$1" && find .claude -type f | sed 's|^\./||' | LC_ALL=C sort); }
@@ -554,6 +557,10 @@ mv "$C4/guide-folder" "$C4/seed/code-conventions"
 mv "$C4/seed/rules/code-conventions" "$C4/rules-folder"
 mkdir "$C4/seed/rules/code-conventions"
 seed_refused "no rule file" "holds no rule file"
+ln -s ../../../README.md "$C4/seed/rules/code-conventions/x.md"
+seed_refused "only a symbolic link" "holds a symbolic link"
+check "11. ... and names it" out_has "  seed/rules/code-conventions/x.md"
+rm "$C4/seed/rules/code-conventions/x.md"
 rmdir "$C4/seed/rules/code-conventions"
 mv "$C4/rules-folder" "$C4/seed/rules/code-conventions"
 mkfifo "$C4/seed/rules/code-conventions/general/pipe.md"
@@ -894,6 +901,23 @@ run_with "$TMP/tools/bin/cc" "$R" "$R"
 check "16. through a relative link to the installer: exits 0" rc_is 0
 check "16. ... and installs from the clone the link leads to" out_has "from $C8"
 check "16. ... and every file is installed" all_owned_installed "$R" "$C8"
+# A shell that looks up the name of a script on the PATH, as macOS sh does,
+# hands the installer a bare name, which it looks up on the PATH itself. dash
+# does not look the name up, so it cannot run the installer this way.
+# shellcheck disable=SC2016 # the probe prints its own $0 when it runs
+printf '%s\n' 'echo "$0"' >"$TMP/tools/bin/cc-probe"
+chmod +x "$TMP/tools/bin/cc-probe"
+if [ "$(cd "$R" && PATH="$TMP/tools/bin:$PATH" "$SH" cc-probe 2>/dev/null)" = cc-probe ]; then
+  R=$TMP/r16c
+  newrepo "$R"
+  (cd "$R" && PATH="$TMP/tools/bin:$PATH" "$SH" cc "$R") </dev/null >"$OUT" 2>&1
+  RC=$?
+  check "16. found on the PATH by a bare name: exits 0" rc_is 0
+  check "16. ... and installs from the clone the link leads to" out_has "from $C8"
+  check "16. ... and every file is installed" all_owned_installed "$R" "$C8"
+else
+  echo "SKIP: 16. found on the PATH by a bare name ($SH does not look a script up on the PATH)"
+fi
 
 # 17. An unreadable record stops the run with its own message.
 R=$TMP/r17
@@ -929,6 +953,8 @@ check "18. ... and the report says how to list them" out_has "find $RULES .claud
 check "18. ... nothing is written or deleted" test "$(tree_sum "$R")" = "$before"
 check "18. ... and no name is read as a path" out_lacks "leave    .claude"
 check "18. ... nothing below an odd name is read" out_lacks "inside.md"
+echo "Changed." >"$R/$RULES/general/evil${nl}naming.md"
+check "18. ... (the test's own sum sees a change to a name with a newline)" test "$(tree_sum "$R")" != "$before"
 
 # 19. A file a version drops is deleted only when git tracks it.
 C6=$TMP/clone6

@@ -18,7 +18,7 @@ The project adds its own commands and rules below this line.
 - `scripts/build-seed.sh --check` checks the sources and that `seed/rules/` is current, and writes nothing. Run `sh scripts/test-build-seed.sh` after changing the generator, and also `BUILD_SEED_TEST_SHELL=dash dash scripts/test-build-seed.sh` where `dash` is installed.
 - Read [docs/design/0005-rule-files.md](docs/design/0005-rule-files.md) before changing the scope list, the pointer rule or the generator.
 - `bin/code-conventions [--dry-run] [<project>]` installs the conventions into a project, or updates them there, from `seed/rules/code-conventions/` and the guide `seed/code-conventions/README.md`. Read [docs/design/0006-installer.md](docs/design/0006-installer.md) before changing the installer or the guide. Run `sh scripts/test-installer.sh`, and also `CODE_CONVENTIONS_TEST_SHELL=dash dash scripts/test-installer.sh` where `dash` is installed, after changing the installer, the guide or the generator, and after renaming or removing a convention, because the test names some of them.
-- Run the installer on another project only when the Commander asks: that is work outside this repository. This repository does not install the conventions on itself, and the installer refuses its own clone.
+- Run the installer on another project only when the Commander asks: that is work outside this repository. Never run it on this repository, a worktree of it or another clone of it: this repository does not install the conventions on itself, and the installer refuses only the checkout it runs from.
 
 ## Adding a convention
 
