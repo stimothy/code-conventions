@@ -1503,18 +1503,57 @@ for bits in 4750:-rwsr-x---:-rwxr-x--- 1755:-rwxr-xr-t:-rwxr-xr-x; do
   fi
 done
 # A file with no execute permission gets its permissions when its new copy is
-# created, through the umask, and never by chmod. The test's own umask is set
-# to one that would give the new copy other permissions.
-installed_project mode640
-chmod 640 "$R/$NAMING"
-standin chmod "$NAMING.tmp"
+# created, through the umask, so the copy never has wider ones, and chmod
+# then gives them again by the path. The stand-in chmod writes the mode of
+# the copy it is given to $TMP/mode-at-chmod before it runs the real chmod.
+# The test's own umask is set to one that would give the copy other
+# permissions.
+mkdir -p "$TMP/standin-chmod-seen"
+# shellcheck disable=SC2016 # the stand-in's own variables
+{
+  echo '#!/bin/sh'
+  echo 'for a in "$@"; do'
+  echo '  case $a in *"$CC_SEEN_MATCH"*) ls -ld -- "$a" | cut -c1-10 >"$CC_SEEN_OUT" ;; esac'
+  echo 'done'
+  echo "exec '$(command -v chmod)' \"\$@\""
+} >"$TMP/standin-chmod-seen/chmod"
+chmod +x "$TMP/standin-chmod-seen/chmod"
+CC_SEEN_MATCH=$NAMING.tmp
+CC_SEEN_OUT=$TMP/mode-at-chmod
+export CC_SEEN_MATCH CC_SEEN_OUT
 umask_was=$(umask)
 umask 022
-run_standin chmod "$R"
-umask "$umask_was"
-check "27. a file with mode 640, with chmod failing on its new copy: exits 0" rc_is 0
+installed_project mode600
+chmod 600 "$R/$NAMING"
+run_standin chmod-seen "$R"
+check "27. a file with mode 600: exits 0" rc_is 0
 check "27. ... the file holds the newer version" cmp -s "$NEW_NAMING" "$R/$NAMING"
-check "27. ... and keeps its permissions" mode_is "$R/$NAMING" -rw-r-----
+check "27. ... and keeps its permissions" mode_is "$R/$NAMING" -rw-------
+check "27. ... its new copy has them from its creation" test "$(cat "$TMP/mode-at-chmod" 2>/dev/null)" = -rw-------
+# Where the folder has a default access control list, which takes the place
+# of the umask at a creation, chmod still gives the copy the file's
+# permissions. acl_works DIR: succeed when setfacl can give DIR a default
+# list that a new file there follows instead of the umask.
+acl_works() {
+  command -v setfacl >/dev/null 2>&1 || return 1
+  setfacl -d -m u::rwx,g::rwx,o::--- "$1" 2>/dev/null || return 1
+  : >"$1/acl-probe" || return 1
+  mode_is "$1/acl-probe" -rw-rw----
+  _ok=$?
+  rm -f "$1/acl-probe"
+  return "$_ok"
+}
+installed_project mode600-acl
+chmod 600 "$R/$NAMING"
+if acl_works "$R/$RULES/general"; then
+  run_with "$C13/bin/code-conventions" "$R" "$R"
+  check "27. a file with mode 600 in a folder with a default access control list: exits 0" rc_is 0
+  check "27. ... the file holds the newer version" cmp -s "$NEW_NAMING" "$R/$NAMING"
+  check "27. ... and keeps its permissions" mode_is "$R/$NAMING" -rw-------
+else
+  echo "SKIP: 27. a file with mode 600 in a folder with a default access control list (setfacl is missing here, or a default list does not take the place of the umask)"
+fi
+umask "$umask_was"
 
 # A file that is not writable is refused, not replaced, before anything is
 # written: the guide, which the plan writes first, is not written either.
@@ -1659,7 +1698,8 @@ record_fails "a folder of the record that cannot be made" mkdir .claude/code-con
 # is fixed, and the tool, MATCH, COMMAND and the ARGs reach it through the
 # environment, so that no path is ever written into shell code, where a
 # quote in TMPDIR would break it. standin_before is the same, but runs
-# COMMAND before the real TOOL.
+# COMMAND before the real TOOL, and fails without running it when COMMAND
+# fails, so that a case whose change did not happen fails too.
 standin_after() {
   CC_AFTER_FIRST=0
   standin_around "$@"
@@ -1692,7 +1732,7 @@ standin_around() {
     echo '        "$CC_AFTER_CMD" "$CC_AFTER_1" "$CC_AFTER_2" "$CC_AFTER_3"'
     echo '      else'
     echo '        "$CC_AFTER_CMD" "$CC_AFTER_1" "$CC_AFTER_2"'
-    echo '      fi'
+    echo '      fi || [ "$CC_AFTER_FIRST" != 1 ] || exit 97'
     echo '      ;;'
     echo '  esac'
     echo 'done'
@@ -1739,7 +1779,7 @@ check "27. ... and the file is not replaced" naming_is_old "$R"
 # shellcheck disable=SC2016 # the script's own variables
 printf '#!/bin/sh\nmv -- "$1" "$1.real" && ln -s "$2" "$1"\n' >"$TMP/swap-folder"
 chmod +x "$TMP/swap-folder"
-is_empty() { [ -z "$(ls -A "$1")" ]; }
+is_empty() { [ -d "$1" ] && [ -z "$(ls -A "$1")" ]; }
 # A folder on the way to a file's temporary path that becomes a link before
 # the file is written is refused before the temporary file is created.
 installed_project folder-link-before
@@ -1806,11 +1846,15 @@ run_standin cat "$R"
 check "27. a file replaced by a link to a folder before the move: the run stops" rc_is 1
 check "27. ... and says why" out_has "refusing to touch $NAMING: it is a symbolic link. Files before it may have been written"
 check "27. ... and nothing lands in the folder" is_empty "$TMP/folder-dest-1"
-# The move replaces whatever is at the path, a link to a folder too, and
-# never lands in another folder, for a file and for the record.
+# The move replaces a link to a folder at the path, and never follows it into
+# the folder, for a file and for the record. put_link TARGET PATH replaces
+# PATH with a link to TARGET and fails unless the link is then there.
+# shellcheck disable=SC2016 # the script's own variables
+printf '%s\n' '#!/bin/sh' 'ln -sf -- "$1" "$2" && [ -L "$2" ]' >"$TMP/put-link"
+chmod +x "$TMP/put-link"
 installed_project dest-link-at-move
 mkdir "$TMP/folder-dest-2"
-standin_before mv "$NAMING.tmp" ln -sf "$TMP/folder-dest-2" "$R/$NAMING"
+standin_before mv "$NAMING.tmp" "$TMP/put-link" "$TMP/folder-dest-2" "$R/$NAMING"
 run_standin mv "$R"
 check "27. a file replaced by a link to a folder as it is moved: exits 0" rc_is 0
 check "27. ... nothing lands in the folder" is_empty "$TMP/folder-dest-2"
@@ -1818,7 +1862,7 @@ check "27. ... and the file is the newer version, a regular file" test -f "$R/$N
 check "27. ... with the newer content" cmp -s "$NEW_NAMING" "$R/$NAMING"
 installed_project record-link-at-move
 mkdir "$TMP/folder-dest-3"
-standin_before mv "$REC.tmp" ln -sf "$TMP/folder-dest-3" "$R/$REC"
+standin_before mv "$REC.tmp" "$TMP/put-link" "$TMP/folder-dest-3" "$R/$REC"
 run_standin mv "$R"
 check "27. a record replaced by a link to a folder as it is moved: exits 0" rc_is 0
 check "27. ... nothing lands in the folder" is_empty "$TMP/folder-dest-3"

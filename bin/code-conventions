@@ -1429,14 +1429,15 @@ put_file() {
       ;;
   esac
   PUT_TMP=$_tmp
-  # A creation cannot set an execute permission, so only a file that has one
-  # is given its permissions by its path, right after a check of it.
-  case $_mode in
-    *x*)
-      check_dest "$2$TMP_SUFFIX"
-      chmod -- "$_mode" "$_tmp" || write_failed "cannot write $2: cannot give the new copy the file's permissions"
-      ;;
-  esac
+  # The umask gives the new copy no wider permissions than the file it
+  # replaces, but a creation cannot set an execute permission, and a default
+  # access control list on the folder takes the place of the umask. So the
+  # copy of a file that exists is given its permissions by its path too,
+  # right after a check of it.
+  if [ -n "$_mode" ]; then
+    check_dest "$2$TMP_SUFFIX"
+    chmod -- "$_mode" "$_tmp" || write_failed "cannot write $2: cannot give the new copy the file's permissions"
+  fi
   # Check both paths again right before the move. Where mv has MV_OPT, the
   # move replaces a file or a link at PATH and never follows a link there
   # into another folder. After the move, PATH must be a regular file, not a
