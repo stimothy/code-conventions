@@ -1,6 +1,6 @@
 # Directories
 
-How files are organized into directories.
+How files are organized into directories, and where tests live and how they are named.
 
 ## Organize directories by major topic
 
@@ -37,7 +37,7 @@ src/
 
 Avoid directories whose number of files grows without bound. When a topic grows too big, split the files in its directory into subdirectories by the major subtopics of that topic. Do the same in each subdirectory, and so on at every level.
 
-At about 10 files in a directory, check whether the topic has clear subtopics, and split it if it does. The number is a prompt to look, not a limit: ten files that really are one topic can stay together.
+At about 10 files in a directory, check whether the topic has clear subtopics, and split it if it does. Test files count toward the 10, so a directory with its tests beside its code reaches it sooner, and a test moves with its code when the directory is split. The number is a prompt to look, not a limit: ten files that really are one topic can stay together.
 
 Some directories are exceptions, because they hold a series that is meant to keep growing, such as database migrations or the daily ledgers of a decision log. Leave such a series together.
 
@@ -75,3 +75,9 @@ billing/
   refund-approval.ts
   ...
 ```
+
+## Place tests as the language and its tools do
+
+Place and name tests as the language, its build and test tools and the [framework](frameworks.md#let-a-frameworks-structure-win) do, even where that goes against the rest of Directories. Inside a separate test tree, such as Maven's `src/test/java/`, organize the tests by the topics of the code. Where there is no settled custom, put a test beside the code it tests, and a test of more than one file with its topic. There a test file carries the name of the file it tests and the suffix that the project's test tool documents, with one suffix across the project.
+
+The tools find tests where they expect them, and so do the people who know them. A test beside its code is found at once and moves with it, and with one suffix a single pattern finds every test.

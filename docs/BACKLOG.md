@@ -27,7 +27,6 @@ An item's priority reflects how important it is and how much it affects the proj
 
 | ID | Area | Gap | Priority | Found By | Created At |
 | --- | --- | --- | --- | --- | --- |
-| [G0002](backlog/G0002-mocks-coverage-and-test-files-in-testing.md) | Conventions | Testing leaves open what a unit test mocks, whether the 80% coverage mark is enforced, and where test files live. | C3 | Proofmaster | 2026-12-21T22:07:21Z |
 | [G0003](backlog/G0003-checking-outside-data-and-the-limits-of-types.md) | Conventions | Data objects does not say whether outside data is checked when it becomes a typed object, and Types leaves two cases open. | C3 | Proofmaster | 2026-12-21T22:07:21Z |
 | [G0004](backlog/G0004-kinds-of-members-and-import-order-in-file-layout.md) | Conventions | File layout has no place for several kinds of members, and does not say what imports are sorted by. | C3 | Proofmaster | 2026-12-21T22:07:21Z |
 | [G0008](backlog/G0008-topics-with-no-convention.md) | Conventions | Four topics that a shared set of code conventions normally covers have no convention: error handling, secrets and configuration, formatting and linting, and naming style with file names. | C3 | Proofmaster | 2026-12-21T22:07:21Z |
