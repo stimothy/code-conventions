@@ -11,7 +11,7 @@ createdAt: 2026-12-22T10:47:20Z
 
 ## Impact
 
-A name or a link target in a pull request can put escape codes into the output of `scripts/build-seed.sh`, on a contributor's terminal or in a log of CI. The prefix `build-seed:` on every line keeps the workflow commands of GitHub Actions out, and the text is visible in the pull request, so this is hardening.
+A name or a link target in a pull request can put escape codes into the output of `scripts/build-seed.sh`, on a contributor's terminal or in a log of CI. The prefix `build-seed:` on every line keeps out the workflow commands of GitHub Actions that must start a line, the `::` form. The runner's older `##[...]` form is recognized anywhere in a line, so a name such as `##[warning]x.md` under `seed/rules/` could still add an annotation or a log group to a run. That was not tried here. The commands that change a run's environment are blocked by default, and the text is visible in the pull request, so this is hardening.
 
 ## Details
 
@@ -19,4 +19,4 @@ The messages of `scripts/build-seed.sh` that name a convention, a stray file und
 
 ## Proposed fix
 
-Replace characters that do not print with `?` in every name and link target the generator prints, as the installer does, with a test case.
+Replace characters that do not print with `?` in every name and link target the generator prints, as the installer does, and break up `##[` there as well, which is made of characters that print. Give each a test case.
