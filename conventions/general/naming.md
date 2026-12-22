@@ -1,6 +1,6 @@
 # Naming
 
-How names and well-scoped functions make code explain itself.
+How names and well-scoped functions make code explain itself, and the style that names and file names follow.
 
 ## Let code carry its own meaning
 
@@ -44,4 +44,26 @@ Bad:
 
 ```text
 grassBlk
+```
+
+## Follow the naming style of the language
+
+Name things in the style that is customary for the language, both in its case style and in its file names. Where a language has no settled custom for file names, name files in kebab-case.
+
+A reader who knows the language expects its customary style, and names in that style fit in with its standard library and the other code a project uses. Where the custom is not settled, one fixed style keeps file names from mixing styles within a project and across projects.
+
+Good:
+
+```text
+Python:     send_reminder    invoice_service.py
+Java:       sendReminder     InvoiceService.java
+TypeScript: sendReminder     invoice-service.ts
+```
+
+Bad:
+
+```text
+Python:     sendReminder     InvoiceService.py
+Java:       send_reminder    invoice_service.java
+TypeScript: send_reminder    InvoiceService.ts
 ```
