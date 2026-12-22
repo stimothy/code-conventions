@@ -71,6 +71,7 @@ check() {
 
 out_has() { grep -F -q -- "$1" "$OUT"; }
 out_lacks() { ! grep -F -q -- "$1" "$OUT"; }
+out_line() { grep -F -x -q -- "$1" "$OUT"; }
 rc_is() { [ "$RC" -eq "$1" ]; }
 
 # run DIR ARGS...: run the generator copied into DIR.
@@ -595,6 +596,111 @@ END
 check "a fence line five spaces deep does not close a fence, so a link after the real closing line is checked" \
   fails_with "$F" "conventions/web/other.md:9: the link to ../data/queries.md goes into the subject data"
 
+# A fence line anywhere but at the start of the line is refused, because the
+# check follows fences only as top-level lines.
+NESTED="opens or closes a code fence after indentation or the marker of a list item or a quote"
+TAB=$(printf '\t')
+F=$(built)
+cat >>"$F/conventions/web/other.md" <<END
+
+- \`\`\`text
+1. ~~~a\`b
+2) \`\`\`
+> \`\`\`
+>\`\`\`
+> - \`\`\`
+${TAB}\`\`\`
+    \`\`\`
+* \`\`\`
++${TAB}~~~
+10. \`\`\`
+3.${TAB}\`\`\`
+-${TAB}\`\`\`
+- \`\`\`\`text
+END
+check "a fence line after a list marker of each kind, followed by a space or a tab, a quote marker, a tab or four spaces is refused, also a tilde fence whose info string holds a backtick" \
+  refused_with "$F" "conventions/web/other.md:5: $NESTED" "conventions/web/other.md:6: $NESTED" \
+  "conventions/web/other.md:7: $NESTED" "conventions/web/other.md:8: $NESTED" \
+  "conventions/web/other.md:9: $NESTED" "conventions/web/other.md:10: $NESTED" \
+  "conventions/web/other.md:11: $NESTED" "conventions/web/other.md:12: $NESTED" \
+  "conventions/web/other.md:13: $NESTED" "conventions/web/other.md:14: $NESTED" \
+  "conventions/web/other.md:15: $NESTED" "conventions/web/other.md:16: $NESTED" \
+  "conventions/web/other.md:17: $NESTED" "conventions/web/other.md:18: $NESTED"
+check "the check refuses it too" fails_with "$F" "conventions/web/other.md:5: $NESTED"
+
+F=$(built)
+cat >>"$F/conventions/web/other.md" <<'END'
+
+- An item:
+
+  ```text
+  [example](../README.md)
+  ```
+
+See [queries](../data/queries.md).
+END
+check "a fence opened after indentation, as in a list item, is refused, and the links after it are still checked" \
+  refused_with "$F" "conventions/web/other.md:7: $NESTED" \
+  "conventions/web/other.md:11: the link to ../data/queries.md goes into the subject data"
+check "the check refuses it too" fails_with "$F" "conventions/web/other.md:7: $NESTED"
+
+F=$(built)
+cat >>"$F/conventions/web/other.md" <<'END'
+
+```text
+code
+   ```
+END
+check "a fence closed after indentation is refused" \
+  refused_with "$F" "conventions/web/other.md:7: $NESTED"
+check "the line that opened it at the start of the line is not" out_lacks "conventions/web/other.md:5:"
+check "the check refuses it too" fails_with "$F" "conventions/web/other.md:7: $NESTED"
+
+F=$(built)
+cat >>"$F/conventions/web/other.md" <<'END'
+
+````markdown
+- ```text
+  [example](../README.md)
+  ```
+> ~~~
+````
+
+- ```a`b``` is a code span, not a fence.
+- ````a`b
+END
+run "$F"
+check "fence lines inside a top-level fence are code, and a backtick run with a backtick after it opens no fence, so neither is refused" rc_is 0
+
+F=$(built)
+cat >"$F/seed-sources/overview.md" <<'END'
+# Pointer
+
+> ```text
+> Read the conventions.
+> ```
+END
+check "a fence line in a quote in the pointer rule is refused" \
+  refused_with "$F" "seed-sources/overview.md:3: $NESTED" "seed-sources/overview.md:5: $NESTED"
+check "the check refuses it too" fails_with "$F" "seed-sources/overview.md:3: $NESTED"
+
+# The pointer rule is not a convention, so its front matter and its links are
+# not checked.
+F=$(built)
+cat >"$F/seed-sources/overview.md" <<'END'
+---
+note: the pointer rule
+---
+
+# Pointer
+
+Read [a](general/always.md).
+END
+run "$F"
+check "a pointer rule with front matter and a relative link is written" rc_is 0
+run "$F" --check
+check "the check accepts it too" rc_is 0
+
 F=$(built)
 echo "See [always](/general/always.md)." >>"$F/conventions/web/other.md"
 check "an absolute link fails" fails_with "$F" "the link to /general/always.md is an absolute path"
@@ -741,8 +847,36 @@ check "the check refuses it too" fails_with "$F" "conventions/web/other.md:5: ho
 F=$(built)
 printf '# Pointer\r\n\r\nRead\rthe conventions.\r\n' >"$F/seed-sources/overview.md"
 check "a pointer rule with a carriage return inside a line is refused" \
-  refused_with "$F" "seed-sources/overview.md holds a carriage return that does not end a line"
-check "the check refuses it too" fails_with "$F" "seed-sources/overview.md holds a carriage return that does not end a line"
+  refused_with "$F" "seed-sources/overview.md:3: holds a carriage return that does not end a line"
+check "the check refuses it too" fails_with "$F" "seed-sources/overview.md:3: holds a carriage return that does not end a line"
+
+# The awk of macOS stops reading a line at a NUL byte, so the link after it
+# would pass there, while the rule file holds it.
+F=$(built)
+printf '\nSee\000 [out](../../../../out.md).\n' >>"$F/conventions/web/other.md"
+check "a convention with a NUL byte is refused" \
+  refused_with "$F" "conventions/web/other.md holds a NUL byte, at which the awk of some systems stops reading a line"
+check "the check refuses it too" fails_with "$F" "conventions/web/other.md holds a NUL byte"
+
+F=$(built)
+printf '# Pointer\n\nRead\000 the conventions.\n' >"$F/seed-sources/overview.md"
+check "a pointer rule with a NUL byte is refused" \
+  refused_with "$F" "seed-sources/overview.md holds a NUL byte, at which the awk of some systems stops reading a line"
+check "the check refuses it too" fails_with "$F" "seed-sources/overview.md holds a NUL byte"
+
+F=$(built)
+printf '# A comment\000 **/*.x\n' >>"$F/seed-sources/scopes.txt"
+check "a scope list with a NUL byte is refused" \
+  refused_with "$F" "seed-sources/scopes.txt holds a NUL byte, at which the awk of some systems stops reading a line"
+check "the check refuses it too" fails_with "$F" "seed-sources/scopes.txt holds a NUL byte"
+
+# Whether every awk splits fields at a vertical tab or a form feed is not
+# known, so the scope list holds no control character but a tab and a newline.
+F=$(built)
+printf '# A\013comment\014here\n' >>"$F/seed-sources/scopes.txt"
+check "a scope list with another control character than a tab is refused" \
+  refused_with "$F" "seed-sources/scopes.txt holds a control character other than a tab"
+check "the check refuses it too" fails_with "$F" "seed-sources/scopes.txt holds a control character other than a tab"
 
 F=$(built)
 mkdir "$F/conventions/_shared" "$F/conventions/-dash"
@@ -803,11 +937,41 @@ check "an awk that fails only in the link check stops the generator too" \
 check "an awk that fails only while comparing the names stops the generator too" \
   awk_fails "$TMP/awk-fails-case" "awk failed while comparing the names of the conventions"
 
+# --- Printed names --------------------------------------------------------------
+
+# A name or a link target from the repository is printed on one line, with
+# each character that does not print as '?' and '##[', which the runner of
+# GitHub Actions takes for a command anywhere in a line, as '#?['.
+ESC=$(printf '\033')
+F=$(built)
+echo "# Bad" >"$F/conventions/general/x${ESC}[31m##[warning].md"
+echo "# Bad" >"$F/conventions/general/a${nl}b.md"
+printf '\nSee [x](a%s[1m##[error]b.md).\n' "$ESC" >>"$F/conventions/web/other.md"
+printf 'define odd **/*.ht%sml\n' "$ESC" >>"$F/seed-sources/scopes.txt"
+check "the names of conventions, link targets and globs are printed cleaned" \
+  refused_with "$F" "build-seed: conventions/general/x?[31m#?[warning].md: its name holds a character other than" \
+  "build-seed: conventions/general/a?b.md: its name holds a character other than" \
+  "build-seed: conventions/web/other.md:5: the link to a?[1m#?[error]b.md does not lead to a convention" \
+  'the glob "**/*.ht?ml" holds a character a glob does not need'
+check "no character that does not print reaches the output" out_lacks "$ESC"
+check "no ##[ reaches the output" out_lacks "##["
+check "the check prints them cleaned too" fails_with "$F" "build-seed: conventions/general/a?b.md: its name holds"
+
+F=$(built)
+echo x >"$F/$RULES/web/x${ESC}##[warning]${nl}y.md"
+check "a name in the seed that is refused is printed cleaned" \
+  refused_with "$F" "build-seed: seed/rules/code-conventions/web/x?#?[warning]?y.md"
+check "the name is printed on one line" out_line "build-seed: seed/rules/code-conventions/web/x?#?[warning]?y.md"
+check "no character that does not print reaches the output" out_lacks "$ESC"
+check "the check prints it cleaned too" fails_with "$F" "build-seed: seed/rules/code-conventions/web/x?#?[warning]?y.md"
+
 # --- Usage --------------------------------------------------------------------
 
 F=$(built)
 run "$F" --nope
 check "an unknown argument is a usage error" rc_is 2
+run "$F" "x${ESC}[1m${nl}y"
+check "an unknown argument is printed cleaned, on one line" out_has "build-seed: unknown argument: x?[1m?y"
 run "$F" --check --check
 check "two arguments are a usage error" rc_is 2
 run "$F" --help

@@ -23,7 +23,7 @@ Each topic has its own file, `<subject>/<topic>.md`, with the topic in kebab-cas
 2. One or two sentences that say what the topic covers, and any other subject it holds for.
 3. One H2 per convention. Under it comes the rule first, in the imperative, and then the reason for it. A short good and bad example follows where it helps.
 
-A relative link from a convention goes only to another convention in its own subject or in `general`, and never to this guide, because the conventions are installed into projects without this guide, and a project can leave other subjects out. Links to other sites and to a heading in the same file are not limited.
+A relative link from a convention goes only to another convention in its own subject or in `general`, and never to this guide, because the conventions are installed into projects without this guide, and a project can leave other subjects out. Links to other sites and to a heading in the same file are not limited. Every line that opens or closes a code fence starts the line, outside any list item or quote, because `scripts/build-seed.sh` follows fences only there to tell example links from real ones, and refuses any other fence line.
 
 A new convention also needs its line in `seed-sources/scopes.txt`, and `scripts/build-seed.sh` is run after any change to a convention, so that the rule files in `seed/rules/` stay current. Step 3 of [proposing a change](../CONTRIBUTING.md#proposing-a-change) has the details.
 
