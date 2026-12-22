@@ -431,11 +431,13 @@ BEGIN {
   }
   # A line that would open or close a fence after indentation, a tab, or the
   # marker of a list item or a quote. A backtick fence whose info string holds
-  # a backtick is not one.
+  # a backtick is not one. The rest of the run is passed over with one match,
+  # so that a long run is read once.
   if (match(line, /^([ \t>]|[-*+][ \t]|[0-9]+[.)][ \t])+(```|~~~)/)) {
-    t = substr(line, RLENGTH)
-    f = substr(t, 1, 1)
-    while (substr(t, 1, 1) == f) t = substr(t, 2)
+    f = substr(line, RLENGTH, 1)
+    t = substr(line, RLENGTH + 1)
+    match(t, f == "`" ? "^`*" : "^~*")
+    t = substr(t, RLENGTH + 1)
     if (f == "~" || index(t, "`") == 0) nested()
   }
   # A fence opens on a line indented at most three spaces. A backtick fence

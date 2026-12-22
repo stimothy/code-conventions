@@ -616,6 +616,7 @@ ${TAB}\`\`\`
 10. \`\`\`
 3.${TAB}\`\`\`
 -${TAB}\`\`\`
+- \`\`\`\`text
 END
 check "a fence line after a list marker of each kind, followed by a space or a tab, a quote marker, a tab or four spaces is refused, also a tilde fence whose info string holds a backtick" \
   refused_with "$F" "conventions/web/other.md:5: $NESTED" "conventions/web/other.md:6: $NESTED" \
@@ -624,7 +625,7 @@ check "a fence line after a list marker of each kind, followed by a space or a t
   "conventions/web/other.md:11: $NESTED" "conventions/web/other.md:12: $NESTED" \
   "conventions/web/other.md:13: $NESTED" "conventions/web/other.md:14: $NESTED" \
   "conventions/web/other.md:15: $NESTED" "conventions/web/other.md:16: $NESTED" \
-  "conventions/web/other.md:17: $NESTED"
+  "conventions/web/other.md:17: $NESTED" "conventions/web/other.md:18: $NESTED"
 check "the check refuses it too" fails_with "$F" "conventions/web/other.md:5: $NESTED"
 
 F=$(built)
@@ -666,6 +667,7 @@ cat >>"$F/conventions/web/other.md" <<'END'
 ````
 
 - ```a`b``` is a code span, not a fence.
+- ````a`b
 END
 run "$F"
 check "fence lines inside a top-level fence are code, and a backtick run with a backtick after it opens no fence, so neither is refused" rc_is 0
