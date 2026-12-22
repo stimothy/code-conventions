@@ -19,6 +19,7 @@ An item's priority reflects how important it is and how much it affects the proj
 | [B0001](backlog/B0001-link-check-does-not-follow-fences-in-list-items.md) | Installer | The link check of the generator follows code fences only at the top level of a file, so inside a list item or a quote it can skip a real link or fail on an example link. | C4 | Proofmaster | 2026-12-22T00:38:21Z |
 | [B0002](backlog/B0002-misleading-message-for-a-repository-git-refuses.md) | Installer | When Git refuses a project for dubious ownership, the installer says that the project is not in a Git work tree. | C4 | Raider | 2026-12-22T02:33:57Z |
 | [B0003](backlog/B0003-report-suggests-a-terminal-for-a-file-never-asked-about.md) | Installer | For a kept file that is a symbolic link or not a regular file, the installer's report says to run again in a terminal to be asked, but it never asks about such a file. | C4 | Assayer | 2026-12-22T02:33:57Z |
+| [B0004](backlog/B0004-installer-writes-through-the-existing-file.md) | Installer | The installer updates a file by writing through it, so a copy that fails half way leaves a partial file, and a hard link to the file made outside the project changes with it. | C4 | CodeRabbit | 2026-12-22T03:19:15Z |
 
 ## Gaps
 
