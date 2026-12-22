@@ -9,7 +9,7 @@ The command wrote these files, and it owns all of them:
 - **The rule files** in `.claude/rules/code-conventions/`, one per convention, in a folder per subject such as `general/`. Each holds the text of its convention.
 - **The pointer rule**, `.claude/rules/code-conventions/overview.md`, which tells an agent to read the conventions it has not seen before it writes or reviews code.
 - **This guide**, `.claude/code-conventions/README.md`.
-- **The install record**, `.claude/code-conventions/installed.txt`, which names the version installed and lists each file the command owns with the Git hash of what it installed.
+- **The install record**, `.claude/code-conventions/installed.txt`, which names the version installed and the subjects the project leaves out, and lists each file the command owns with the Git hash of what it installed.
 
 Owned means that the command updates each of these files whenever it runs. So the project does not edit them: the command keeps an edited file and reports it on every run, and replaces it only when someone says so. Unlike the seeds of the Claude War Table's installer, which this command is modeled on, nothing here is written once and then left to the project.
 
@@ -44,7 +44,25 @@ On each run, the command decides for each file:
 
 Review the changes with `git status`, and commit them.
 
+A subject that a newer version adds is installed by default. The plan announces it, says which of its rules load always and the globs the others load for, and prints the `--without` option that leaves it out.
+
 If the conventions were copied into `.claude/rules/code-conventions/` by hand before the first run, the first run adopts each file that is identical to the version installed, keeps and reports each one that differs, and reports each extra file. The simplest way to start clean is to save any change made to that folder, delete the folder, and then run the command.
+
+## Leaving a subject out
+
+A project that has no use for a subject of the conventions leaves it out, such as `databases` in a project with no database:
+
+```sh
+<clone>/bin/code-conventions --without databases
+```
+
+The record keeps the choice, so later runs leave the subject out too. To bring it back, run the command with `--with databases`. Both options can be given more than once, and `--dry-run` shows what they would do. A first install lists each subject that can be left out, with how its rules load, so run it with `--dry-run` first to choose.
+
+Leaving a subject out deletes its installed files on the same terms as a file a new version no longer ships: only when it is unchanged and Git tracks it. The pointer rule and this guide belong to no subject, so they are always installed. `general` cannot be left out.
+
+Subjects can depend on each other. A project in TypeScript, for example, needs the conventions of a `javascript` subject too, so leave a subject out only when none of the project's code needs it.
+
+The `without` lines that record the choice are new in the version of the command that added `--without`. A clone of an older version refuses a record that holds one, and its message says to update the clone. So once the project leaves a subject out, update it only from a clone at that version or later.
 
 ## Departing from a convention
 
