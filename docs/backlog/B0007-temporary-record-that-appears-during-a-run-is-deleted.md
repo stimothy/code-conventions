@@ -19,4 +19,4 @@ In `write_record`, the installer removes an old temporary record, then creates t
 
 ## Proposed fix
 
-Run that `rm -f` only when the run has marked the temporary record as its own.
+Run that `rm -f` only when the run has marked the temporary record as its own. The installer already has such a mark for the files it replaces, the variable `PUT_TMP`: set it in `write_record` right after the exclusive creation, clear it after the move, and use it for that `rm -f`. The second flag `TMP_MADE`, which does the same job, can then go.
