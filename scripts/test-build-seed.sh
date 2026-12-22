@@ -123,12 +123,13 @@ snapshot() {
   fi
 }
 
-# fixture: make a new folder with the generator and made-up sources, print
-# its path, and leave seed/ out.
+# fixture: make a new folder with the generator, made-up sources and the
+# guide seed/code-conventions/README.md, print its path, and leave seed/rules/
+# out.
 fixture() {
   _f=$(mktemp -d "$TMP/case.XXXXXX") || return 1
   mkdir -p "$_f/scripts" "$_f/conventions/general" "$_f/conventions/web" \
-    "$_f/conventions/data" "$_f/seed-sources"
+    "$_f/conventions/data" "$_f/seed-sources" "$_f/seed/code-conventions"
   cp "$GENERATOR" "$_f/scripts/build-seed.sh"
   cp "$REPO/.gitattributes" "$_f/.gitattributes"
   cat >"$_f/conventions/README.md" <<'EOF'
@@ -187,6 +188,11 @@ EOF
 # Pointer
 
 Read the conventions.
+EOF
+  cat >"$_f/seed/code-conventions/README.md" <<'EOF'
+# Guide
+
+The guide that the installer copies into a project.
 EOF
   echo "$_f"
 }
@@ -294,7 +300,7 @@ check "the generator removes the rule file of a removed convention, and its empt
   test ! -e "$F/$RULES/data"
 
 F=$(fixture)
-check "a missing seed fails the check" \
+check "a missing seed/rules/ fails the check" \
   fails_with "$F" "seed/rules/code-conventions/general/always.md is missing"
 
 nl='
@@ -305,14 +311,14 @@ mkdir -p "$F/seed/rules/q${nl}../rules/zz/victim-dir"
 echo bait >"$F/seed/rules/q${nl}../rules/zz/victim-dir/precious.txt"
 ln -s ../../.. "$F/seed/rules/zz"
 check "a name with a newline and a symbolic link in the seed are refused, and nothing is removed" \
-  refused_with "$F" "seed/rules/zz" "holds a symbolic link or a name with a character"
+  refused_with "$F" "seed/rules/zz" "holds a symbolic link, something that is neither a file nor a folder, or a name with a character"
 check "a file outside the repository that such a name points at survives" test -f "$TMP/victim-dir/precious.txt"
-check "the check refuses them too" fails_with "$F" "holds a symbolic link or a name with a character"
+check "the check refuses them too" fails_with "$F" "holds a symbolic link, something that is neither a file nor a folder, or a name with a character"
 
 F=$(built)
 echo x >"$F/$RULES/general/always.md${nl}x"
 check "a name with a newline that repeats a rule file's name is refused" \
-  refused_with "$F" "holds a symbolic link or a name with a character"
+  refused_with "$F" "holds a symbolic link, something that is neither a file nor a folder, or a name with a character"
 check "the rule file it repeats survives" cmp -s "$F/conventions/general/always.md" "$F/$RULES/general/always.md"
 
 F=$(built)
@@ -332,6 +338,72 @@ check "seed/rules/ as a symbolic link is refused" fails_with "$F" "seed/ or seed
 F=$(built)
 rm -r "$F/seed/rules" && echo x >"$F/seed/rules"
 check "seed/rules as a file is refused" fails_with "$F" "seed/rules is not a folder"
+
+# A FIFO is not a file the installer ships. It sits where no rule file goes,
+# so that a generator without the guard reports a stray file rather than
+# waiting on the FIFO for ever.
+F=$(built)
+mkfifo "$F/$RULES/web/pipe.md"
+check "a FIFO in the seed is refused and named" \
+  refused_with "$F" "build-seed: seed/rules/code-conventions/web/pipe.md" "something that is neither a file nor a folder"
+check "the check refuses a FIFO too" fails_with "$F" "something that is neither a file nor a folder"
+
+# A rule file that the generator writes is never a hard link, so a file
+# outside the seed that shares its content is not written through.
+F=$(built)
+echo "# Outside" >"$TMP/hard-outside.md"
+rm "$F/$RULES/web/other.md" && ln "$TMP/hard-outside.md" "$F/$RULES/web/other.md"
+run "$F"
+check "a rule file that is a hard link is written with the generated text" \
+  cmp -s "$F/conventions/web/other.md" "$F/$RULES/web/other.md"
+check "the file outside the seed that it was linked to keeps its own text" \
+  test "$(cat "$TMP/hard-outside.md")" = "# Outside"
+
+CR=$(printf '\r')
+F=$(built)
+sed "s/\$/$CR/" "$F/$RULES/web/kind.md" >"$TMP/crlf-kind" && cat "$TMP/crlf-kind" >"$F/$RULES/web/kind.md"
+check "a rule file with carriage returns, which the installer refuses, fails the check and says why" \
+  fails_with "$F" "seed/rules/code-conventions/web/kind.md is not current: it holds a carriage return"
+run "$F"
+check "the generator writes it again with Unix line endings" \
+  test -z "$(grep -l "$CR" "$F/$RULES/web/kind.md")"
+run "$F" --check
+check "the seed then passes the check" rc_is 0
+
+# The guide is not generated, but the installer copies it too. Each case edits
+# a convention, so that a generator that went on would write a rule file.
+guide_case() {
+  _g=$(built)
+  printf '\nAn edit.\n' >>"$_g/conventions/general/always.md"
+  echo "$_g"
+}
+
+F=$(guide_case)
+rm "$F/seed/code-conventions/README.md"
+check "a missing guide is refused, and nothing is written" \
+  refused_with "$F" "seed/code-conventions/README.md is missing or is not a plain file" "Put it back as a plain file"
+check "the check refuses a missing guide too" fails_with "$F" "seed/code-conventions/README.md is missing or is not a plain file"
+
+F=$(guide_case)
+mv "$F/seed/code-conventions/README.md" "$F/guide.md"
+ln -s ../../guide.md "$F/seed/code-conventions/README.md"
+check "a guide that is a symbolic link is refused" \
+  refused_with "$F" "seed/code-conventions/README.md is missing or is not a plain file"
+
+F=$(guide_case)
+mv "$F/seed/code-conventions" "$F/seed/guide-folder"
+ln -s guide-folder "$F/seed/code-conventions"
+check "a guide folder that is a symbolic link is refused" \
+  refused_with "$F" "seed/code-conventions is a symbolic link" "Make it a folder again"
+check "the check refuses a linked guide folder too" fails_with "$F" "seed/code-conventions is a symbolic link"
+
+F=$(guide_case)
+printf '# Guide\r\n\r\nText.\r\n' >"$F/seed/code-conventions/README.md"
+check "a guide with carriage returns, which the installer refuses, is refused and says how to check it out again" \
+  refused_with "$F" "seed/code-conventions/README.md holds a carriage return" \
+  "'git rm -r -q --cached -- seed && git checkout HEAD -- seed'"
+check "the check refuses a guide with carriage returns too" \
+  fails_with "$F" "seed/code-conventions/README.md holds a carriage return"
 
 # --- Faults in the sources ------------------------------------------------------
 
@@ -528,6 +600,16 @@ echo "See [always](/general/always.md)." >>"$F/conventions/web/other.md"
 check "an absolute link fails" fails_with "$F" "the link to /general/always.md is an absolute path"
 
 F=$(built)
+echo "See [a site](//example.com/always.md)." >>"$F/conventions/web/other.md"
+run "$F"
+check "a link that begins with // leads to another site and is not checked" rc_is 0
+
+F=$(built)
+printf '\n[queries]: <../data/queries.md>\n' >>"$F/conventions/web/other.md"
+check "the target of a reference definition in angle brackets is checked without them" \
+  fails_with "$F" "conventions/web/other.md:5: the link to ../data/queries.md goes into the subject data"
+
+F=$(built)
 echo "See [kind](../web/kind.md)." >>"$F/conventions/general/scoped.md"
 check "a link from general into another subject fails" \
   fails_with "$F" "goes into the subject web, which a project can leave out; link only within general"
@@ -561,11 +643,13 @@ mv "$F/conventions" "$F/real-conventions" && ln -s real-conventions "$F/conventi
 check "conventions/ as a symbolic link fails" fails_with "$F" "conventions is a symbolic link"
 
 F=$(built)
-mkdir "$TMP/outside" && echo "# Secret notes" >"$TMP/outside/notes.md"
+mkdir "$TMP/outside" && printf '# Secret notes\n\nSee [the target](../secret-target.md).\n' >"$TMP/outside/notes.md"
 ln -s "$TMP/outside" "$F/conventions/evil"
 echo "evil/notes.md always" >>"$F/seed-sources/scopes.txt"
 check "a subject folder that is a symbolic link fails, and its text is not copied" \
   refused_with "$F" "conventions/evil is a symbolic link"
+check "the files in that folder are not read, so the check names no link from them" \
+  out_lacks "secret-target"
 
 F=$(built)
 ln -s always.md "$F/conventions/general/linked.md"
@@ -584,6 +668,101 @@ check "a convention whose name holds a space fails" \
 F=$(built)
 rm "$F"/conventions/*/*.md
 check "conventions/ with no convention fails" fails_with "$F" "conventions/ holds no convention"
+check "the pattern that then matches nothing is not taken for a convention" out_lacks "*/*.md"
+
+F=$(built)
+ln -s missing.md "$F/conventions/general/dangling.md"
+check "a convention that is a symbolic link to nothing is refused" \
+  refused_with "$F" "conventions/general/dangling.md is not a plain file"
+check "the check refuses it too" fails_with "$F" "conventions/general/dangling.md is not a plain file"
+
+F=$(built)
+mkdir "$F/conventions/3d"
+echo "# Three" >"$F/conventions/3d/x.md"
+echo "3d/x.md always" >>"$F/seed-sources/scopes.txt"
+run "$F"
+check "a subject whose name starts with a digit is accepted and written" \
+  test "$RC" -eq 0 -a -f "$F/$RULES/3d/x.md"
+run "$F" --check
+check "the seed with that subject then passes the check" rc_is 0
+
+F=$(built)
+mkdir "$F/conventions/overview.md"
+echo "# Pointer" >"$F/conventions/overview.md/x.md"
+echo "overview.md/x.md always" >>"$F/seed-sources/scopes.txt"
+check "a subject named overview.md, the pointer rule's name, is refused and named" \
+  refused_with "$F" "conventions/overview.md/x.md: its subject folder overview.md and the pointer rule overview.md are the same name"
+check "the check refuses it too" fails_with "$F" "its subject folder overview.md and the pointer rule overview.md"
+
+F=$(built)
+mkdir "$F/conventions/Overview.MD"
+echo "# Pointer" >"$F/conventions/Overview.MD/x.md"
+echo "Overview.MD/x.md always" >>"$F/seed-sources/scopes.txt"
+check "a subject named like the pointer rule in another letter case is refused, and both are named" \
+  refused_with "$F" "conventions/Overview.MD/x.md: its subject folder Overview.MD and the pointer rule overview.md are the same name once letter case is ignored"
+check "the check refuses it too" fails_with "$F" "its subject folder Overview.MD and the pointer rule overview.md"
+
+# Two names that differ only in letter case can be made only on a file
+# system that tells them apart, such as Linux's, where CI runs.
+mkdir "$TMP/case-probe"
+: >"$TMP/case-probe/x"
+if [ -e "$TMP/case-probe/X" ]; then
+  echo "SKIP: two conventions, or two subjects, whose names differ only in letter case (this file system ignores case)"
+else
+  F=$(built)
+  echo "# Kind" >"$F/conventions/web/Kind.md"
+  echo "web/Kind.md always" >>"$F/seed-sources/scopes.txt"
+  check "two conventions whose names differ only in letter case are refused, and both are named" \
+    refused_with "$F" "conventions/web/Kind.md and conventions/web/kind.md differ only in letter case"
+  check "the check refuses them too" fails_with "$F" "conventions/web/Kind.md and conventions/web/kind.md differ only in letter case"
+
+  F=$(built)
+  mkdir "$F/conventions/Web"
+  echo "# Upper" >"$F/conventions/Web/upper.md"
+  echo "Web/upper.md always" >>"$F/seed-sources/scopes.txt"
+  check "two subjects whose names differ only in letter case are refused, and both are named" \
+    refused_with "$F" "conventions/Web/ and conventions/web/ differ only in letter case"
+  check "the check refuses them too" fails_with "$F" "conventions/Web/ and conventions/web/ differ only in letter case"
+fi
+
+F=$(built)
+printf '\r---\npaths:\n  - "**/*.never"\n---\n\n# Always\n' >"$F/conventions/general/always.md"
+check "a carriage return that hides front matter on the first line is refused" \
+  refused_with "$F" "conventions/general/always.md:1: holds a carriage return that does not end a line"
+check "the check refuses it too" fails_with "$F" "conventions/general/always.md:1: holds a carriage return that does not end a line"
+
+F=$(built)
+printf '\nSee [out]\r(../../../../outside.md).\n\n~~~text\nA\rB\n~~~\n' >>"$F/conventions/web/other.md"
+check "a carriage return inside a line is refused, before a link and in a code block alike" \
+  refused_with "$F" "conventions/web/other.md:5: holds a carriage return that does not end a line" \
+  "conventions/web/other.md:8: holds a carriage return that does not end a line"
+check "the check refuses it too" fails_with "$F" "conventions/web/other.md:5: holds a carriage return that does not end a line"
+
+F=$(built)
+printf '# Pointer\r\n\r\nRead\rthe conventions.\r\n' >"$F/seed-sources/overview.md"
+check "a pointer rule with a carriage return inside a line is refused" \
+  refused_with "$F" "seed-sources/overview.md holds a carriage return that does not end a line"
+check "the check refuses it too" fails_with "$F" "seed-sources/overview.md holds a carriage return that does not end a line"
+
+F=$(built)
+mkdir "$F/conventions/_shared" "$F/conventions/-dash"
+echo "# Shared" >"$F/conventions/_shared/rule.md"
+echo "# Dash" >"$F/conventions/-dash/rule.md"
+printf '%s\n' "_shared/rule.md always" "-dash/rule.md always" >>"$F/seed-sources/scopes.txt"
+check "a subject whose name starts with _ or -, which the installer refuses, is refused and named" \
+  refused_with "$F" "conventions/_shared/rule.md: the name of its subject _shared starts with a character other than a letter or a digit" \
+  "conventions/-dash/rule.md: the name of its subject -dash starts with"
+check "the check refuses such a subject too" fails_with "$F" "the name of its subject _shared starts with"
+
+F=$(built)
+mkdir "$F/conventions/overview.md.tmp" "$F/conventions/Notes.TmP"
+echo "# Pointer" >"$F/conventions/overview.md.tmp/rule.md"
+echo "# Notes" >"$F/conventions/Notes.TmP/rule.md"
+printf '%s\n' "overview.md.tmp/rule.md always" "Notes.TmP/rule.md always" >>"$F/seed-sources/scopes.txt"
+check "a subject whose name ends in .tmp, in any letter case, is refused and named" \
+  refused_with "$F" "conventions/overview.md.tmp/rule.md: the name of its subject overview.md.tmp ends in .tmp" \
+  "conventions/Notes.TmP/rule.md: the name of its subject Notes.TmP ends in .tmp"
+check "the check refuses such a subject too" fails_with "$F" "the name of its subject overview.md.tmp ends in .tmp"
 
 F=$(built)
 echo "define empty" >>"$F/seed-sources/scopes.txt"
@@ -601,11 +780,13 @@ check "a name defined twice fails" fails_with "$F" 'the name "source" is defined
 # A failing awk must stop the generator, not let it write rule files with empty
 # front matter. The fake awk fails always, or only for the link check.
 REAL_AWK=$(command -v awk)
-mkdir "$TMP/awk-fails" "$TMP/awk-fails-links"
+mkdir "$TMP/awk-fails" "$TMP/awk-fails-links" "$TMP/awk-fails-case"
 printf '#!/bin/sh\necho "awk: broken" >&2\nexit 2\n' >"$TMP/awk-fails/awk"
 printf '#!/bin/sh\ncase "$*" in *src=*) echo "awk: broken" >&2; exit 2 ;; esac\nexec "%s" "$@"\n' \
   "$REAL_AWK" >"$TMP/awk-fails-links/awk"
-chmod +x "$TMP/awk-fails/awk" "$TMP/awk-fails-links/awk"
+printf '#!/bin/sh\ncase "$*" in *"differ only in letter case"*) echo "awk: broken" >&2; exit 2 ;; esac\nexec "%s" "$@"\n' \
+  "$REAL_AWK" >"$TMP/awk-fails-case/awk"
+chmod +x "$TMP/awk-fails/awk" "$TMP/awk-fails-links/awk" "$TMP/awk-fails-case/awk"
 
 awk_fails() {
   _f=$(built)
@@ -619,6 +800,8 @@ check "a failing awk stops the generator before it writes anything" \
   awk_fails "$TMP/awk-fails" "awk failed while reading the scope list"
 check "an awk that fails only in the link check stops the generator too" \
   awk_fails "$TMP/awk-fails-links" "awk failed while reading conventions/"
+check "an awk that fails only while comparing the names stops the generator too" \
+  awk_fails "$TMP/awk-fails-case" "awk failed while comparing the names of the conventions"
 
 # --- Usage --------------------------------------------------------------------
 
@@ -632,21 +815,23 @@ check "--help succeeds" rc_is 0
 
 # --- Line endings -------------------------------------------------------------
 
+# crlf_clone SRC DEST: make SRC a Git repository with one commit, and clone
+# it to DEST with core.autocrlf=true, as Git on Windows often is.
+crlf_clone() {
+  git -c init.defaultBranch=main init -q "$1" &&
+    git -C "$1" add -A &&
+    git -C "$1" -c commit.gpgsign=false commit -q -m test &&
+    git -c core.autocrlf=true clone -q "$1" "$2" &&
+    git -C "$2" config core.autocrlf true
+}
+
+# The conventions are checked out with Windows line endings, and .gitattributes
+# keeps the seed at Unix line endings. The generator writes rule files with
+# Unix line endings from them, so the seed is current.
 line_endings() {
-  _src=$(built)
-  # .gitattributes keeps seed/ at Unix line endings in every checkout. Drop
-  # that line here, so that the clone converts the seed as an older clone or
-  # a project without the line does, and the generator must still accept it.
-  grep -v '^seed/' "$_src/.gitattributes" >"$TMP/gitattributes" &&
-    cat "$TMP/gitattributes" >"$_src/.gitattributes" || return 1
-  git -c init.defaultBranch=main init -q "$_src" &&
-    git -C "$_src" add -A &&
-    git -C "$_src" -c commit.gpgsign=false commit -q -m test &&
-    git -c core.autocrlf=true clone -q "$_src" "$TMP/crlf" || return 1
-  git -C "$TMP/crlf" config core.autocrlf true
-  _cr=$(printf '\r')
-  grep -q "$_cr\$" "$TMP/crlf/$RULES/web/kind.md" || {
-    echo "  the clone has no carriage returns, so the case tests nothing"
+  crlf_clone "$(built)" "$TMP/crlf" || return 1
+  grep -q "$CR\$" "$TMP/crlf/conventions/web/kind.md" || {
+    echo "  the clone's conventions have no carriage returns, so the case tests nothing"
     return 1
   }
   run "$TMP/crlf" --check
@@ -655,18 +840,35 @@ line_endings() {
   rc_is 0 || return 1
   out_has "nothing was written" || return 1
   [ -z "$(git -C "$TMP/crlf" status --porcelain)" ] || return 1
-  # A new convention written with Windows line endings gets front matter with
-  # the same line endings, and Git then sees no change once it is committed.
+  # A new convention written with Windows line endings gets a rule file with
+  # Unix line endings.
   printf '# New\r\n\r\nText.\r\n' >"$TMP/crlf/conventions/web/new.md"
   printf 'web/new.md **/*.new\r\n' >>"$TMP/crlf/seed-sources/scopes.txt"
   run "$TMP/crlf"
   rc_is 0 || return 1
-  printf -- '---\r\npaths:\r\n  - "**/*.new"\r\n---\r\n\r\n# New\r\n\r\nText.\r\n' >"$TMP/expected"
+  printf -- '---\npaths:\n  - "**/*.new"\n---\n\n# New\n\nText.\n' >"$TMP/expected"
   cmp -s "$TMP/expected" "$TMP/crlf/$RULES/web/new.md" || return 1
   run "$TMP/crlf" --check
   rc_is 0
 }
-check "a checkout with core.autocrlf=true of a current seed passes, and a regeneration there changes nothing" line_endings
+check "a checkout with core.autocrlf=true of a current seed passes, and a regeneration there writes Unix line endings" line_endings
+
+# A clone made before .gitattributes kept seed/ at Unix line endings has its
+# seed checked out with Windows line endings. The installer refuses it, so the
+# check fails too, and says how to check the seed out again.
+old_line_endings() {
+  _src=$(built)
+  grep -v '^seed/' "$_src/.gitattributes" >"$TMP/gitattributes" &&
+    cat "$TMP/gitattributes" >"$_src/.gitattributes" || return 1
+  crlf_clone "$_src" "$TMP/crlf-old" || return 1
+  grep -q "$CR\$" "$TMP/crlf-old/$RULES/web/kind.md" || {
+    echo "  the clone's seed has no carriage returns, so the case tests nothing"
+    return 1
+  }
+  fails_with "$TMP/crlf-old" "seed/code-conventions/README.md holds a carriage return" \
+    "'git rm -r -q --cached -- seed && git checkout HEAD -- seed'"
+}
+check "an older checkout whose seed Git gave Windows line endings fails the check" old_line_endings
 
 rm -f "$OUT"
 echo
