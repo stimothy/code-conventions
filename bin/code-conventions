@@ -209,6 +209,28 @@ list_shipped() {
   OWNED=$OWNED$GUIDE$nl
   sort_lines "$OWNED"
   OWNED=$REPLY
+  check_seed_eol
+}
+
+# check_seed_eol: stop if a file the clone ships holds a carriage return. The
+# generator's check ignores them, but the installer copies the seed's bytes and
+# records their hashes, so every other checkout of the project would see such
+# a file as edited. A clone checked out with Windows line endings before
+# .gitattributes kept seed/ at Unix line endings keeps them after a pull.
+check_seed_eol() {
+  set -f
+  _ifs=$IFS
+  IFS=$nl
+  # shellcheck disable=SC2086 # split on newlines, globbing off
+  set -- $OWNED
+  IFS=$_ifs
+  set +f
+  for _p in "$@"; do
+    src_of "$_p"
+    if grep -q -- "$cr" "$REPLY"; then
+      die "the clone's seed/${_p#.claude/} holds a carriage return, so nothing is installed from the clone. Its git checked the seed out with Windows line endings before .gitattributes kept seed/ at Unix line endings, and a pull does not rewrite the files. Nothing was written or deleted. In $C, check the seed out again with 'git rm -r -q --cached -- seed && git checkout HEAD -- seed', and run code-conventions again."
+    fi
+  done
 }
 
 # src_of TARGET_PATH: set REPLY to the clone file that TARGET_PATH comes from.

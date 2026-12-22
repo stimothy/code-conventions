@@ -1087,6 +1087,26 @@ check "24. GIT_ICASE_PATHSPECS=1 with an upper-case sibling only in the index: e
 check "24. ... the untracked dropped file is kept" test -f "$R/$RULES/web-apps/theming.md"
 check "24. ... and the plan says git does not track it" out_has "keep     $RULES/web-apps/theming.md (no longer shipped; kept because git does not track it"
 
+# 25. A clone whose seed holds a carriage return, as an older clone checked out
+# with Windows line endings does, is refused before anything is planned.
+for f in rules/code-conventions/general/naming.md code-conventions/README.md; do
+  C8=$TMP/clone8
+  rm -rf "$C8"
+  make_clone "$C8"
+  sed 's/$/'"$(printf '\r')"'/' "$C8/seed/$f" >"$TMP/crlf-seed" && cat "$TMP/crlf-seed" >"$C8/seed/$f"
+  R=$TMP/r25
+  rm -rf "$R"
+  newrepo "$R"
+  before=$(tree_sum "$R")
+  for how in "" --dry-run; do
+    run_with "$C8/bin/code-conventions" "$R" $how "$R"
+    check "25. a seed file with carriage returns ($f${how:+, $how}): exits 1" rc_is 1
+    check "25. ... and names the file" out_has "the clone's seed/$f holds a carriage return"
+    check "25. ... and says how to check the seed out again" out_has "'git rm -r -q --cached -- seed && git checkout HEAD -- seed'"
+    check "25. ... and writes nothing" test "$(tree_sum "$R")" = "$before"
+  done
+done
+
 echo
 echo "$PASSED passed, $FAILED failed (installer run with $SH)."
 [ "$FAILED" -eq 0 ]
