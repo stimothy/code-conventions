@@ -132,11 +132,13 @@ Topics in a circle cannot be understood, tested or changed apart, because each o
 
 ## Reach the backend from the frontend through its API
 
-When the frontend and the backend are in the same project, the frontend calls the backend through its API and never imports backend code. That holds for every layer of the backend, and even for an import of just a type.
+When the frontend and the backend are in the same project, the frontend never calls or imports backend code. That holds for every layer of the backend, and even for an import of just a type. Screen code is frontend wherever it runs, on the server too. Screen code that calls the backend itself, to fetch data or to send it, does so through its API.
 
-Plain data types made for sharing are the only thing the two share. A shared type belongs to neither side, and never uses the database's own types. It is a [DTO](data-objects.md#use-typed-objects-not-associative-arrays): it has typed, named properties for the data that passes through the API.
+A template, or other screen code, that a controller or action renders on the server uses only the data that its controller or action hands it. It holds no query and no business rule. The controller or action that hands the data over is backend, and the [layer rules](#reach-each-layer-through-the-one-above-it) hold for it.
 
-The API is then the one way into the backend, so the code behind it can change without breaking the frontend. Changing a table does not break a screen either, because the backend fills the shared type from whatever the table looks like.
+Plain data types made for sharing are the only thing the two share, whether the data passes through the API or from a controller or action to its template. A shared type belongs to neither side, and never uses the database's own types, such as ORM entities. It is a [DTO](data-objects.md#use-typed-objects-not-associative-arrays): it has typed, named properties for the data that passes between them.
+
+The API and the shared types are then all the frontend sees of the backend, so the code behind them can change without breaking the frontend. Changing a table does not break a screen either, because the backend fills the shared type from whatever the table looks like. A template that takes only shared types and holds no query cannot load more data behind its controller's back, as an ORM entity can when a property is first read, and cannot go around the business rules in a service.
 
 In the good version, `api` is the frontend's own code for calling the API, and `InvoiceSummary` is the only thing it shares with the backend. The answer of the API is outside data, so `loadInvoices` [checks it](data-objects.md#use-typed-objects-not-associative-arrays) as it turns it into `InvoiceSummary` objects, rather than giving it the type with `api.get<InvoiceSummary[]>`.
 
@@ -193,6 +195,61 @@ Bad, in a file of the frontend:
 
 ```typescript
 import { InvoiceService } from "../billing/invoice-service";
+```
+
+In the next pair of examples, an ASP.NET Core MVC controller renders a Razor view, whose `@model` line names the type of the data that the view takes. In the good version, the service fills the shared type `InvoiceSummary`, and the controller hands the view a list of them. In the bad version, the view takes the ORM entity `Invoice`.
+
+Good, in C#, with the shared type in `InvoiceSummary.cs`:
+
+```csharp
+/// <summary>What a customer sees of an invoice in the list of their invoices.</summary>
+/// <param name="InvoiceNumber">The number printed on the invoice.</param>
+/// <param name="AmountDueInCents">What is left to pay after all payments so far.</param>
+public record InvoiceSummary(string InvoiceNumber, int AmountDueInCents);
+```
+
+The controller, in `InvoicesController.cs`:
+
+```csharp
+using Microsoft.AspNetCore.Mvc;
+
+/// <summary>Shows customers the invoices they still have to pay.</summary>
+/// <param name="invoiceService">Finds the unpaid invoices and fills their summaries.</param>
+public class InvoicesController(InvoiceService invoiceService) : Controller
+{
+    /// <summary>Shows the list of unpaid invoices.</summary>
+    public IActionResult Index()
+    {
+        IReadOnlyList<InvoiceSummary> invoices = invoiceService.UnpaidSummaries();
+        return View(invoices);
+    }
+}
+```
+
+Its view, in `Views/Invoices/Index.cshtml`:
+
+```cshtml
+@model IReadOnlyList<InvoiceSummary>
+
+<ul>
+    @foreach (InvoiceSummary invoice in Model)
+    {
+        <li>@invoice.InvoiceNumber: @invoice.AmountDueInCents cents due</li>
+    }
+</ul>
+```
+
+Bad, in the view, where `Invoice` is the ORM entity:
+
+```cshtml
+@model IReadOnlyList<Invoice>
+
+<ul>
+    @foreach (Invoice invoice in Model)
+    {
+        <li>@invoice.InvoiceNumber: @invoice.AmountDueInCents cents due</li>
+    }
+</ul>
 ```
 
 ## Check import boundaries automatically
