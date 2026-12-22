@@ -13,7 +13,7 @@ Focus on querying a database through an ORM, an entity framework or another stru
 
 A raw query is fine when the structured way cannot do it well, such as for a complex report. Always bind its values, and never paste them into the SQL text. A part that cannot be bound is [checked against allowed values](#check-what-cannot-be-bound-against-allowed-values).
 
-A database is outside your own code, so the structured layer belongs in the adapter behind a [port](../general/architecture.md#focus-on-plug-and-play-ports). If the layer returns rows as associative arrays, the adapter turns them into [typed objects](../general/data-objects.md#use-typed-objects-not-associative-arrays).
+A database is outside your own code, so the structured layer belongs in the adapter behind a [port](../general/architecture.md#focus-on-plug-and-play-ports). Rows are outside data. If the layer returns them as associative arrays or other untyped values, or gives them a type only by a cast or a generic, the adapter [checks each row as it turns it into a typed object](../general/data-objects.md#use-typed-objects-not-associative-arrays). Where the layer builds the typed object itself from a mapping the project declares, as Entity Framework does for its entities, that mapping is the check, also for a raw query.
 
 A structured layer handles the values in every query in the same way, so that each query does not have to get it right by itself. A value that is pasted into the SQL text becomes part of the query. When it comes from user input, that input can change what the query does, which is called SQL injection. Even a harmless value, such as a name with an apostrophe, can break the query.
 
