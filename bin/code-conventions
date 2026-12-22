@@ -14,7 +14,10 @@
 # This script is a trimmed copy of bin/war-table of the Claude War Table,
 # release v1.0.2. It keeps that script's refusals, safety limits, plan, record
 # and re-run decisions, and drops its seeds, entry points and --check. It adds
-# the subjects that a project leaves out, with the record's without lines. A
+# the subjects that a project leaves out, with the record's without lines. It
+# replaces a file it updates whole, through a temporary file, gives Git's
+# reason when Git refuses the project, advises a terminal only for a file it
+# would ask about, and removes the temporary files of an interrupted run. A
 # fix to one copy has to be carried to the other by hand.
 #
 # Exit status: 0 on success, 1 when it refuses or fails, and 2 for a usage
@@ -40,15 +43,21 @@ GUIDE=$CC_DIR/README.md
 # The guide's path in the clone's seed/, which mirrors the project's .claude/.
 GUIDE_IN_SEED=${GUIDE#.claude/}
 REC=$CC_DIR/installed.txt
-# The new record is written here first, then moved over the record.
-REC_TMP=$CC_DIR/installed.txt.tmp
+# The new record is written here first, then moved over the record. Every file
+# the installer writes goes the same way, through its own path with this
+# suffix, which no shipped path ends in and which is not .md, so that Claude
+# Code never loads a temporary file as a rule.
+TMP_SUFFIX=.tmp
+REC_TMP=$REC$TMP_SUFFIX
 # A name the installer acts on holds only these characters.
 NAME_CHARS='A-Za-z0-9._-'
 REPLY=
 # APPLIED is 1 once files may have been written; TMP_MADE is 1 while the
-# temporary record this run created exists.
+# temporary record this run created exists, and PUT_TMP names the temporary
+# file of an installed file while this run's exists.
 APPLIED=0
 TMP_MADE=0
+PUT_TMP=
 
 say() { printf '%s\n' "$*"; }
 err() { printf 'code-conventions: %s\n' "$*" >&2; }
@@ -234,6 +243,13 @@ list_shipped() {
   IFS=$_ifs
   set +f
   for _p in "$@"; do
+    # In any letter case, because a file system that ignores case would take
+    # such a name for the temporary file of another.
+    case $_p in
+      *.[tT][mM][pP])
+        die "the clone's seed/rules/code-conventions/${_p#./} ends in $TMP_SUFFIX, in some letter case, which code-conventions keeps for its temporary files, so nothing is installed from it"
+        ;;
+    esac
     SHIPPED=$SHIPPED$RULES/${_p#./}$nl
     subject_of "$RULES/${_p#./}"
     if [ -n "$REPLY" ]; then
@@ -334,8 +350,20 @@ check_target() {
   esac
   physical "$HOME" || die "HOME ($HOME) is not a folder code-conventions can enter, so it cannot tell the home directory, which it never installs into"
   [ "$T" != "$REPLY" ] || die "refusing to install into the home directory ($T)"
-  _top=$(git -C "$T" -c core.fsmonitor=false rev-parse --show-toplevel 2>/dev/null </dev/null) ||
-    die "$T is not in a git work tree; code-conventions installs only into the top level of one"
+  if ! _top=$(git -C "$T" -c core.fsmonitor=false rev-parse --show-toplevel 2>/dev/null </dev/null); then
+    # Ask again, for Git's reason; the call fails again, so its status adds
+    # nothing. Only a missing repository gets the installer's own words; any
+    # other refusal, such as of a repository another user owns, is shown as
+    # Git gives it. LC_ALL=C keeps Git's messages untranslated.
+    _why=$(git -C "$T" -c core.fsmonitor=false rev-parse --show-toplevel 2>&1 >/dev/null </dev/null) || :
+    case $_why in
+      *"not a git repository"*)
+        die "$T is not in a git work tree; code-conventions installs only into the top level of one"
+        ;;
+    esac
+    printf '%s\n' "$_why" | sed 's/^/  | /' >&2
+    die "git refuses to work in $T, for the reason above, and code-conventions installs only into the top level of a git work tree. Nothing was written or deleted."
+  fi
   physical "$_top" || die "cannot enter $_top"
   [ "$REPLY" = "$T" ] ||
     die "$T is not the top level of its git work tree ($REPLY is); run code-conventions there"
@@ -345,7 +373,10 @@ check_target() {
 unsafe() {
   if [ "$APPLIED" = 1 ]; then
     if [ "$TMP_MADE" = 1 ]; then rm -f -- "$T/$REC_TMP"; fi
-    die "refusing to touch $1: $2. The files were written, but the install record $REC was not saved. Run code-conventions again."
+    # Best effort: the message below matters more than the cleanup, and the
+    # next run removes a temporary file left here as a leftover.
+    if [ -n "$PUT_TMP" ]; then rm -f -- "$PUT_TMP" || :; fi
+    die "refusing to touch $1: $2. Files before it may have been written, but the install record $REC was not saved. Run code-conventions again."
   fi
   die "refusing to touch $1: $2. Nothing was written or deleted."
 }
@@ -430,6 +461,17 @@ check_plan() {
   for _line in "$@"; do
     case $_acts in
       *" ${_line%% *} "*) check_dest "${_line##* }" ;;
+    esac
+    # A file is written through its temporary file, which must be missing
+    # or a leftover that this run removes first. A file the record owns
+    # there, which no version writes, is never removed to make way.
+    case ${_line%% *} in
+      write | update | overwrite)
+        _t=${_line##* }$TMP_SUFFIX
+        if { [ -e "$T/$_t" ] || [ -L "$T/$_t" ]; } && ! in_list "leftover - - $_t" "$PLAN"; then
+          unsafe "$_t" "it already exists, and code-conventions writes ${_line##* } through it"
+        fi
+        ;;
     esac
     case $_new in
       *" ${_line%% *} "*)
@@ -609,6 +651,8 @@ choose_subjects() {
 #            keep it, never delete a link
 #   foreign  a file in the installed folders that is neither installed by
 #            this run nor recorded: leave it, and report it
+#   leftover the temporary file of a shipped path or of the record, which an
+#            interrupted run left: delete it
 # A file of a subject left out is not installed, so it is planned as a file
 # this version no longer ships.
 # ODD counts the entries in the installed folders whose names hold other
@@ -688,10 +732,64 @@ plan_retired() {
   done
 }
 
+# plan_leftover: add a leftover line for each temporary file that an
+# interrupted run left: that of the record, and that of each path this
+# version ships, a path of a subject left out too, unless the record owns it.
+# Their folders are those of the shipped paths and of the record, which
+# check_shipped_folders has proven real, and check_plan checks each file as it
+# checks any path the installer deletes.
+plan_leftover() {
+  set -f
+  _ifs=$IFS
+  IFS=$nl
+  # shellcheck disable=SC2086 # split on newlines, globbing off
+  set -- $SHIPPED $REC
+  IFS=$_ifs
+  set +f
+  for _p in "$@"; do
+    _t=$_p$TMP_SUFFIX
+    if [ -e "$T/$_t" ] || [ -L "$T/$_t" ]; then
+      exact_name "$_t"
+      old_hash "$_t"
+      [ -n "$REPLY" ] || add_plan leftover - - "$_t"
+    fi
+  done
+}
+
+# exact_name PATH: stop unless the entry that PATH names in T has exactly
+# PATH's name. On a file system that ignores letter case, PATH also names an
+# entry whose name differs from it only by case, such as a file of the
+# project's own, which the installer must never take for its own temporary
+# file and delete. The listing leaves out every name that holds a character
+# other than the plain ones, as plan_foreign does, so that each line find
+# prints is one whole name and a name holding a newline cannot forge the line
+# of PATH's name, which is plain because it is built from a shipped path or
+# the record's. The range in the pattern holds only the plain characters
+# because LC_ALL=C is exported above; under another locale it can let other
+# characters through.
+exact_name() {
+  _dir=${1%/*}
+  _base=${1##*/}
+  _names=$(cd -P -- "$T/$_dir" &&
+    find . ! -name . -prune ! -name "*[!$NAME_CHARS]*" -print) ||
+    die "cannot list $_dir"
+  if in_list "./$_base" "$_names$nl"; then return 0; fi
+  _other=$(CC_N=$_names CC_B=./$_base awk 'BEGIN {
+    n = split(ENVIRON["CC_N"], a, "\n"); b = tolower(ENVIRON["CC_B"])
+    for (i = 1; i <= n; i++) if (tolower(a[i]) == b) { print substr(a[i], 3); exit }
+  }') || die "cannot list $_dir"
+  if [ -n "$_other" ]; then
+    _other=$_dir/$_other
+  else
+    _other="a file in $_dir"
+  fi
+  die "refusing to install: $_other differs only by letter case from $1, the name code-conventions gives the temporary file of ${1%"$TMP_SUFFIX"}, and this file system takes one for the other. Nothing was written or deleted. Move or rename $_other, and run code-conventions again."
+}
+
 # plan_foreign: add a foreign line for every file in the two installed folders
 # that this version does not ship and the record does not own, apart from the
-# record and its temporary file, and set ODD. The files are never read,
-# written or deleted.
+# record and the temporary files of plan_leftover, and set ODD. The files are
+# never read, written or deleted.
 plan_foreign() {
   ODD=0
   _list=
@@ -722,6 +820,10 @@ plan_foreign() {
       if in_list "$_p" "$OWNED"; then continue; fi
       old_hash "$_p"
       [ -z "$REPLY" ] || continue
+      # plan_leftover has planned the temporary file of a shipped path.
+      case $_p in
+        *"$TMP_SUFFIX") if in_list "${_p%"$TMP_SUFFIX"}" "$SHIPPED"; then continue; fi ;;
+      esac
       _list=$_list$_p$nl
     done
   done
@@ -756,10 +858,13 @@ make_plan() {
     hash "$T/$REC"
     REC_STATE=$REPLY
   fi
+  # The leftovers come first, so that they are removed before any file is
+  # written through its temporary file.
+  plan_leftover
   plan_owned
   plan_retired
   plan_foreign
-  check_plan "write update delete" "write"
+  check_plan "leftover write update delete" "write"
 }
 
 # plan_has ACTION: succeed when the plan holds ACTION.
@@ -955,6 +1060,7 @@ print_plan() {
           say "  leave    $_p (code-conventions did not install it and does not ship it)"
         fi
         ;;
+      leftover) say "  remove   $_p (left over from an interrupted run)" ;;
       same) _same=$((_same + 1)) ;;
     esac
     case $_act in
@@ -1006,10 +1112,71 @@ ask_files() {
   PLAN=$_new
 }
 
-# put_file SOURCE PATH: copy SOURCE to PATH in T as it is.
+# write_failed MESSAGE: stop, because a file could not be written or removed,
+# after removing the temporary file this run made for it.
+write_failed() {
+  # Best effort, as in unsafe.
+  if [ -n "$PUT_TMP" ]; then rm -f -- "$PUT_TMP" || :; fi
+  die "$1. Files before it may have been written, but the install record $REC was not saved. Run code-conventions again."
+}
+
+# mode_of FILE: set REPLY to the read, write and execute permissions of FILE
+# as a mode for chmod, such as u=rw,g=r,o=r. ls is the portable way to read
+# them. The setuid, setgid and sticky bits are not carried, because chmod
+# refuses some of them to a user who is not root.
+mode_of() {
+  _l=$(ls -ld -- "$1") || return 1
+  _l=${_l#?}
+  case $_l in
+    [r-][w-][xsS-][r-][w-][xsS-][r-][w-][xtT-]*) ;;
+    *) return 1 ;;
+  esac
+  REPLY=
+  for _who in u g o; do
+    _set=
+    case $_l in r*) _set=r ;; esac
+    case $_l in ?w*) _set=${_set}w ;; esac
+    case $_l in ??[xst]*) _set=${_set}x ;; esac
+    REPLY=$REPLY${REPLY:+,}$_who=$_set
+    _l=${_l#???}
+  done
+}
+
+# put_file SOURCE PATH: replace PATH in T with a copy of SOURCE, whole or not
+# at all. The copy goes to a temporary file beside PATH, which is then moved
+# over it, so that a copy that fails leaves PATH as it was, and a hard link
+# to PATH made elsewhere keeps its content. PATH keeps its permissions, and a
+# PATH that is not writable is refused, not replaced.
 put_file() {
-  mkdir -p -- "$T/${2%/*}"
-  cp -- "$1" "$T/$2"
+  _dst=$T/$2
+  # PATH is a path this version ships, so list_shipped has proven it plain
+  # and that it does not end in the suffix, and check_plan has proven its
+  # folders real. So the temporary path is a plain name in the same folder,
+  # names no shipped file, and does not end in .md.
+  _tmp=$_dst$TMP_SUFFIX
+  _mode=
+  if [ -e "$_dst" ]; then
+    [ -w "$_dst" ] ||
+      write_failed "cannot write $2: it is not writable, so code-conventions does not replace it; make it writable first"
+    mode_of "$_dst" || write_failed "cannot write $2: cannot read its permissions"
+    _mode=$REPLY
+  fi
+  mkdir -p -- "$T/${2%/*}" || write_failed "cannot write $2: cannot create its folder"
+  # The temporary file is created anew and exclusively, so the write fails
+  # rather than going into or through anything already there, a symbolic
+  # link above all. check_plan has proven it missing or removed.
+  (set -C && : >"$_tmp") || write_failed "cannot write $2: cannot create $2$TMP_SUFFIX"
+  PUT_TMP=$_tmp
+  check_dest "$2$TMP_SUFFIX"
+  cp -- "$1" "$_tmp" || write_failed "cannot write $2: the copy failed"
+  if [ -n "$_mode" ]; then
+    chmod -- "$_mode" "$_tmp" || write_failed "cannot write $2: cannot give the new copy the file's permissions"
+  fi
+  # Check both paths again right before the move.
+  check_dest "$2$TMP_SUFFIX"
+  check_dest "$2"
+  mv -f -- "$_tmp" "$_dst" || write_failed "cannot write $2: cannot move $2$TMP_SUFFIX over it"
+  PUT_TMP=
 }
 
 # remove_file PATH: delete PATH in T, and then its folder, such as the folder
@@ -1042,6 +1209,8 @@ apply_plan() {
         put_file "$REPLY" "$_p"
         ;;
       delete) remove_file "$_p" ;;
+      # check_plan has proven the leftover a regular file, never a link.
+      leftover) rm -f -- "$T/$_p" || write_failed "cannot remove $_p, which an interrupted run left" ;;
     esac
   done
 }
@@ -1072,6 +1241,7 @@ write_record() {
 
 print_report() {
   _kept=
+  _special=
   _retired=
   _linked=
   _untracked=
@@ -1089,7 +1259,12 @@ print_report() {
     case $_act in
       kept)
         src_of "$_p"
-        _kept=$_kept"  $_p (this version: $REPLY)$nl"
+        # ask_files never asks about a link or anything but a regular file.
+        if [ -L "$T/$_p" ] || [ ! -f "$T/$_p" ]; then
+          _special=$_special"  $_p (this version: $REPLY)$nl"
+        else
+          _kept=$_kept"  $_p (this version: $REPLY)$nl"
+        fi
         ;;
       retired) _retired=$_retired"  $_p$nl" ;;
       linked) _linked=$_linked"  $_p$nl" ;;
@@ -1105,6 +1280,14 @@ print_report() {
     say "again. A project's own deviation from a convention belongs in a rule file of"
     say "its own outside $RULES/, as $GUIDE says:"
     printf '%s' "$_kept"
+  fi
+  if [ -n "$_special" ]; then
+    say ""
+    say "Kept, not overwritten, because each is a symbolic link or is not a regular"
+    say "file, and code-conventions never writes through one or asks about it. To"
+    say "install this version, remove or replace each by hand, and run code-conventions"
+    say "again:"
+    printf '%s' "$_special"
   fi
   if [ -n "$_retired" ]; then
     say ""
@@ -1188,7 +1371,7 @@ install() {
     die "the project changed while code-conventions was waiting. Nothing was written or deleted. Run code-conventions again."
   fi
   PLAN=$_answered
-  check_plan "write update overwrite delete" "write"
+  check_plan "leftover write update overwrite delete" "write"
   APPLIED=1
   apply_plan
   build_record
@@ -1201,7 +1384,12 @@ install() {
   say ""
   if [ "$RECORD_WRITTEN" = 0 ] && ! plan_has write && ! plan_has update &&
     ! plan_has overwrite && ! plan_has delete; then
-    say "Done. Nothing changed."
+    if plan_has leftover; then
+      say "Done. Only the temporary files of an interrupted run were removed. Review the"
+      say "changes with git status, and commit the removal of any that git tracked."
+    else
+      say "Done. Nothing changed."
+    fi
   else
     say "Done. Review the changes with git status, and commit them."
   fi

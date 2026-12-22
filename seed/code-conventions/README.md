@@ -38,9 +38,9 @@ On each run, the command decides for each file:
 
 - A file that is unchanged since it was installed is overwritten with the new version.
 - A file that is already identical to the new version is recorded, and left as it is.
-- A file that was edited since it was installed, or one at an installed path that the command did not write, is kept and reported. On a terminal, the command asks whether to overwrite it, and without one, such as when an agent runs it, it keeps the file.
+- A file that was edited since it was installed, or one at an installed path that the command did not write, is kept and reported. On a terminal, the command asks whether to overwrite it, and without one, such as when an agent runs it, it keeps the file. A symbolic link or another special file there is never asked about: remove or replace it by hand.
 - A file that the new version no longer ships is deleted only when it is unchanged and Git tracks it. Otherwise it is kept and reported.
-- A file in the two folders that the command never installed and does not install, because the new version does not ship it or its subject is left out, is left as it is and reported.
+- A file in the two folders that the command never installed and does not install, because the new version does not ship it or its subject is left out, is left as it is and reported. A temporary file ending in `.tmp` that an interrupted run of the command left behind, for its record or for a file the new version ships, even one of a subject left out, is removed.
 
 Review the changes with `git status`, and commit them.
 
