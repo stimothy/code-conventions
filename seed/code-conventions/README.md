@@ -1,6 +1,6 @@
 # Code conventions
 
-This project follows the code conventions of [github.com/stimothy/code-conventions](https://github.com/stimothy/code-conventions), installed as Claude Code rule files by its `code-conventions` command. This guide is for the people and agents of the project: what was installed, how to update it, how to depart from a convention, and how to remove it.
+This project follows the code conventions of [github.com/stimothy/code-conventions](https://github.com/stimothy/code-conventions), installed as Claude Code rule files by its `code-conventions` command. This guide is for the people and agents of the project: what was installed, how to update it, how to leave a subject out, how to depart from a convention, and how to remove it.
 
 ## What was installed
 
@@ -40,7 +40,7 @@ On each run, the command decides for each file:
 - A file that is already identical to the new version is recorded, and left as it is.
 - A file that was edited since it was installed, or one at an installed path that the command did not write, is kept and reported. On a terminal, the command asks whether to overwrite it, and without one, such as when an agent runs it, it keeps the file.
 - A file that the new version no longer ships is deleted only when it is unchanged and Git tracks it. Otherwise it is kept and reported.
-- A file in the two folders that the command never installed and does not ship is left as it is and reported.
+- A file in the two folders that the command never installed and does not install, because the new version does not ship it or its subject is left out, is left as it is and reported.
 
 Review the changes with `git status`, and commit them.
 
