@@ -3,7 +3,7 @@ id: "0006"
 title: Installer
 description: "How the code-conventions command installs the rule files into a project and updates them there: what it writes, the install record, how a re-run decides for each file, the subjects a project leaves out, its refusals and safety limits, how it is tested, and where it departs from the War Table's installer."
 createdAt: 2026-12-22T00:04:41Z
-updatedAt: 2026-12-22T03:43:15Z
+updatedAt: 2026-12-22T03:51:18Z
 ---
 
 # Installer
@@ -76,11 +76,11 @@ In a project whose Git converts line endings when it checks files out, the recor
 
 ## How a re-run decides
 
-On each run, the installer decides for each file this version ships as the following diagram shows. A file is "as installed" when its hash matches the one in the record.
+On each run, the installer decides for each file this run installs as the following diagram shows. A file is "as installed" when its hash matches the one in the record.
 
 ```mermaid
 flowchart TD
-    start(["Installer: takes the next file this version ships"])
+    start(["Installer: takes the next file this run installs"])
     exists{"Installer: does the project have the file?"}
     regular{"Installer: is it a regular file?"}
     same{"Installer: is it byte-identical to what it would write?"}
