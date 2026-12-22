@@ -1,0 +1,63 @@
+# Code conventions
+
+This project follows the code conventions of [github.com/stimothy/code-conventions](https://github.com/stimothy/code-conventions), installed as Claude Code rule files by its `code-conventions` command. This guide is for the people and agents of the project: what was installed, how to update it, how to depart from a convention, and how to remove it.
+
+## What was installed
+
+The command wrote these files, and it owns all of them:
+
+- **The rule files** in `.claude/rules/code-conventions/`, one per convention, in a folder per subject such as `general/`. Each holds the text of its convention.
+- **The pointer rule**, `.claude/rules/code-conventions/overview.md`, which tells an agent to read the conventions it has not seen before it writes or reviews code.
+- **This guide**, `.claude/code-conventions/README.md`.
+- **The install record**, `.claude/code-conventions/installed.txt`, which names the version installed and lists each file the command owns with the Git hash of what it installed.
+
+Owned means that the command updates each of these files whenever it runs. So the project does not edit them: the command keeps an edited file and reports it on every run, and replaces it only when someone says so. Unlike the seeds of the Claude War Table's installer, which this command is modeled on, nothing here is written once and then left to the project.
+
+## How the rules load
+
+Claude Code loads the rule files by itself, so no line in `CLAUDE.md` or `AGENTS.md` is needed. A rule file without front matter loads in every session, such as the conventions on architecture and naming, and the pointer rule. A rule file with `paths` front matter loads only when Claude reads or edits a file that matches one of its globs, such as the conventions on how code is written inside a source file, or those for components and stylesheets. Such a rule can be absent, such as for an edit made by a shell command or for a file with no extension, which is why the pointer rule loads always.
+
+This folder, `.claude/code-conventions/`, is outside `.claude/rules/`, so this guide and the record load into no session.
+
+## Commit the installed files
+
+Commit everything the command wrote, the record included. A Git worktree or a fresh clone of the project has the rules only when they are committed, and the next update compares the files with the record. The command updates and deletes the files that the record says it installed, when they still match, so review a change to the record as carefully as a change to code.
+
+## Updating
+
+To update the conventions, update the clone of the code conventions, usually with `git pull`, and run the command again at the top of this project:
+
+```sh
+<clone>/bin/code-conventions --dry-run
+<clone>/bin/code-conventions
+```
+
+`--dry-run` prints what the command would do and writes nothing. A run installs the version of the clone it runs from, and a clone checked out at a release tag installs that release. The command refuses a clone whose rule files are not what its generator would write, and changes nothing then.
+
+On each run, the command decides for each file:
+
+- A file that is unchanged since it was installed is overwritten with the new version.
+- A file that is already identical to the new version is recorded, and left as it is.
+- A file that was edited since it was installed, or one at an installed path that the command did not write, is kept and reported. On a terminal, the command asks whether to overwrite it, and without one, such as when an agent runs it, it keeps the file.
+- A file that the new version no longer ships is deleted only when it is unchanged and Git tracks it. Otherwise it is kept and reported.
+- A file in the two folders that the command never installed and does not ship is left as it is and reported.
+
+Review the changes with `git status`, and commit them.
+
+If the conventions were copied into `.claude/rules/code-conventions/` by hand before the first run, the first run adopts each file that is identical to the version installed, keeps and reports each one that differs, and reports each extra file. The simplest way to start clean is to save any change made to that folder, delete the folder, and then run the command.
+
+## Departing from a convention
+
+Do not edit an installed rule file. To depart from a convention, write a rule file of the project's own outside `.claude/rules/code-conventions/`, such as `.claude/rules/code-conventions-local.md`, and name in it each convention it changes, with what the project does instead. The command never reads or touches such a file. An installed file that the project edited anyway is kept and reported on every run, until it matches the installed version again or someone says to overwrite it.
+
+## Line endings
+
+If the project's Git converts line endings when it checks files out, the installed files arrive with a carriage return at the end of every line, so the command refuses the record and would see every installed file as edited. Stop Git converting the files under `.claude/`, usually with the line `.claude/** -text` in the project's `.gitattributes`. A `.gitattributes` file in a deeper folder takes precedence, so change the rule there if there is one. `git check-attr text eol -- .claude/code-conventions/installed.txt` shows the values in effect. Then commit, or save outside the two folders, any change made in `.claude/rules/code-conventions/` or `.claude/code-conventions/` that should be kept, because the next step discards it. Check those two folders out again with `git rm -r -q --cached -- .claude/rules/code-conventions .claude/code-conventions && git checkout HEAD -- .claude/rules/code-conventions .claude/code-conventions`, which leaves the project's other files alone, and run the command again.
+
+## Markdown lint
+
+The installed files keep each paragraph on one line, so a Markdown linter with default settings reports them, such as for line length. Leave both installed folders, `.claude/rules/code-conventions/` and `.claude/code-conventions/`, out of the project's Markdown lint, because the next update would replace any fix made there, or keep the fixed file and report it as edited.
+
+## Removing the conventions
+
+There is no command to remove the conventions, so they are removed by hand. Delete both folders the command owns, `.claude/rules/code-conventions/` and `.claude/code-conventions/`, and commit the change. Before that, move out anything the project put into them that it wants to keep. A rule file of the project's own beside the folder, such as `.claude/rules/code-conventions-local.md`, is the project's, so update it or remove it as the project decides.

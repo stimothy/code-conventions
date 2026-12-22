@@ -1,6 +1,6 @@
 # Conventions
 
-This folder holds the code conventions that the maintainer's projects share, so that they are defined once and not again in every project. People and AI agents read the same files. This page is the [index](#index) and the guide to adding a convention.
+This folder holds the code conventions that the maintainer's projects share, so that they are defined once and not again in every project. People and AI agents read the same files. This page is the [index](#index) and the guide to adding a convention. The conventions are also installed into projects as Claude Code rules, as [the installer's design](../docs/design/0006-installer.md) describes.
 
 ## Where a convention goes
 

@@ -21,6 +21,8 @@ For anything larger than a small fix, open an issue first, so that the idea can 
    ```
 
    `scripts/build-seed.sh --check` tells you whether the seed is current, and writes nothing. If you changed the generator itself, also run its test with `sh scripts/test-build-seed.sh`. The generator needs only a POSIX shell, and its test also needs Git.
+
+   If you changed the installer `bin/code-conventions`, the guide `seed/code-conventions/README.md` or the generator, or renamed or removed a convention, run the installer's test with `sh scripts/test-installer.sh`. It needs Git, and it installs only into throwaway repositories of its own.
 4. If you changed a Markdown file, lint it. This needs [Node.js](https://nodejs.org/) 22 or later. Install the linter once, then run it:
 
    ```sh

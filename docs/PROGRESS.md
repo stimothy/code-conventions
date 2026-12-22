@@ -9,7 +9,7 @@ It is not a changelog or a history.
 
 This section lists work being done now.
 
-- The series that installs the conventions into a project as Claude Code rule files is being built, as the study [S0001](study/S0001-install-conventions-as-rule-files.md) sets out. Its decisions so far are recorded from [D0031](decisions/2026-12-21.md#d0031-install-the-conventions-as-rule-files) to [D0038](decisions/2026-12-21.md#d0038-details-of-the-rule-files-generator). The testing convention is divided into two topics and the rule files are generated into `seed/rules/`. The change that adds the installer is next.
+- The series that installs the conventions into a project as Claude Code rule files is being built, as the study [S0001](study/S0001-install-conventions-as-rule-files.md) sets out. Its decisions so far are recorded from [D0031](decisions/2026-12-21.md#d0031-install-the-conventions-as-rule-files) to [D0039](decisions/2026-12-22.md#d0039-details-of-the-installer). The testing convention is divided into two topics, the rule files are generated into `seed/rules/`, and the installer `bin/code-conventions` puts them into a project. Next is the change that lets a project leave a subject out, with `--without` and `--with`. The last change, the checks in CI, waits for the Commander's answer.
 
 ## Waiting on the Commander
 

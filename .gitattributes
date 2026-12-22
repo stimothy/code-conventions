@@ -1,6 +1,11 @@
 # Shell scripts keep Unix line endings in every checkout, because a shell
 # cannot run a script whose lines end in a carriage return.
 *.sh text eol=lf
+bin/code-conventions text eol=lf
+
+# The installer copies the seed's bytes into a project and records their hashes,
+# so the seed keeps Unix line endings in every checkout too.
+seed/** text eol=lf
 
 # scripts/build-seed.sh generates these files from conventions/. GitHub
 # collapses them in a diff. docs/design/0005-rule-files.md explains them.

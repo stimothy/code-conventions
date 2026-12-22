@@ -3,14 +3,14 @@ id: "0005"
 title: Rule files
 description: "How the conventions become Claude Code rule files in a committed seed/: the scope list and where each convention loads, the generator and its check, and what keeps the seed current."
 createdAt: 2026-12-21T22:41:14Z
-updatedAt: 2026-12-22T00:38:21Z
+updatedAt: 2026-12-22T03:14:21Z
 ---
 
 # Rule files
 
 The conventions are meant to reach other projects as [Claude Code rule files](https://code.claude.com/docs/en/memory#organize-rules-with-clauderules), so that the agents working there follow them. A rule file is a Markdown file in a project's `.claude/rules/`. Claude Code loads one without front matter in every session, and one with `paths` front matter only when a file that matches one of its globs is read or edited.
 
-`conventions/` stays the only place a convention is written. A generator, `scripts/build-seed.sh`, turns each convention into a rule file in `seed/rules/code-conventions/`, which is committed. `seed/` mirrors what lands in a project's `.claude/`, so `seed/rules/code-conventions/` is meant to become the project's `.claude/rules/code-conventions/`. An installer that copies it there and records what it installed is still to be built. Until it lands, a person can copy the folder into a project by hand.
+`conventions/` stays the only place a convention is written. A generator, `scripts/build-seed.sh`, turns each convention into a rule file in `seed/rules/code-conventions/`, which is committed. `seed/` mirrors what lands in a project's `.claude/`, so `seed/rules/code-conventions/` becomes the project's `.claude/rules/code-conventions/`. The [installer](0006-installer.md), `bin/code-conventions`, copies it there together with a guide for the project, and records what it installed.
 
 The diagram shows the path of one convention into the seed.
 
@@ -30,7 +30,7 @@ Beside the subject folders lies the pointer rule, `seed/rules/code-conventions/o
 
 `seed/rules/` is never edited by hand: an edit there is lost on the next run, and the check reports it. `.gitattributes` marks `seed/rules/**` as generated, so that GitHub collapses the second copy of a convention in a diff. The seed was chosen over generating the files at install time because it keeps a `seed/` folder that is copied over, because a pull request shows the front matter and globs that a project will get, and because it can still become generation at install time later without moving any installed file ([D0032](../decisions/2026-12-21.md#d0032-generate-the-rule-files-into-a-committed-seed)). Its cost is a second copy of every convention, which every edit to a convention shows twice.
 
-The names `seed/rules/code-conventions/` and `.claude/rules/code-conventions/` are fixed once the first project installs, because an installer finds an earlier installation by them ([D0037](../decisions/2026-12-21.md#d0037-names-of-the-installer-and-its-folders)). This repository does not install the conventions on itself ([D0036](../decisions/2026-12-21.md#d0036-installer-details)).
+The names `seed/rules/code-conventions/` and `.claude/rules/code-conventions/` are fixed once the first project installs, because the installer finds an earlier installation by them ([D0037](../decisions/2026-12-21.md#d0037-names-of-the-installer-and-its-folders)). This repository does not install the conventions on itself ([D0036](../decisions/2026-12-21.md#d0036-installer-details)).
 
 ## The scope list
 
@@ -71,7 +71,7 @@ Each convention loads in one of three ways, decided rule by rule and not by its 
 
 The scope list holds the exact globs. Every glob starts with `**/`, so it matches in the packages of a monorepo as well as at the root. The rules that load always come to about 21,600 characters, roughly 5,200 tokens, in every session.
 
-The working rules of testing load always, because which tests to write is decided before a test file exists. The structure of a test loads for every source file and not for test files only, because an agent working test-first writes a new test file before a rule scoped to test files could arrive, and because some languages keep tests inside source files. The database convention loads for every source file, because a query can be written in any of them, including the controllers it is meant to keep queries out of. A project without a database is meant to leave that subject out when it installs, which the installer will offer ([D0034](../decisions/2026-12-21.md#d0034-a-project-leaves-subjects-out)).
+The working rules of testing load always, because which tests to write is decided before a test file exists. The structure of a test loads for every source file and not for test files only, because an agent working test-first writes a new test file before a rule scoped to test files could arrive, and because some languages keep tests inside source files. The database convention loads for every source file, because a query can be written in any of them, including the controllers it is meant to keep queries out of. A project without a database is meant to leave that subject out when it installs, which a later change to the installer is to offer ([D0034](../decisions/2026-12-21.md#d0034-a-project-leaves-subjects-out)).
 
 A scope is cheap to change: one line of the scope list, a regenerated seed and a release. A change that alters only where a convention loads is a `fix:` with `release:patch`, and a scope never reaches further than the convention's opening sentences say it covers ([D0035](../decisions/2026-12-21.md#d0035-release-label-of-a-scope-change)).
 
@@ -120,14 +120,14 @@ A link into another subject fails because a project that leaves that subject out
 
 ### Line endings
 
-On a computer where Git converts line endings, such as Windows with `core.autocrlf=true`, the conventions and the seed are checked out with a carriage return at the end of every line. The check ignores carriage returns when it compares a rule file with what it would write, so a checkout of a current seed passes. The generator gives the front matter the line endings of its convention, so that a rule file never mixes the two, and it does not rewrite a file that differs only in its line endings. `.gitattributes` keeps every `.sh` file at Unix line endings in every checkout, because a shell cannot run a script whose lines end in a carriage return.
+On a computer where Git converts line endings, such as Windows with `core.autocrlf=true`, the conventions are checked out with a carriage return at the end of every line, and so is the seed where `.gitattributes` does not keep it at Unix line endings, such as in a clone made before it did. The check ignores carriage returns when it compares a rule file with what it would write, so a checkout of a current seed passes. The generator gives the front matter the line endings of its convention, so that a rule file never mixes the two, and it does not rewrite a file that differs only in its line endings. `.gitattributes` keeps every `.sh` file at Unix line endings in every checkout, because a shell cannot run a script whose lines end in a carriage return. It keeps `seed/` at Unix line endings too, because the [installer](0006-installer.md) copies the seed's bytes into a project and records their hashes, so a seed with carriage returns would make every other checkout of that project see each installed file as edited.
 
 ### The test
 
-`scripts/test-build-seed.sh` tests the generator. It copies the generator into throwaway folders with small conventions, a scope list and a pointer rule of its own, so that it never depends on the real conventions. It covers a first run and a second run that changes nothing, the exact front matter of a scoped rule, an unscoped rule that equals its convention, the pointer rule, each fault and each refusal listed above, a failure of `awk` itself, and a Git checkout with `core.autocrlf=true`. It runs under `sh`, and under `dash` with `BUILD_SEED_TEST_SHELL=dash dash scripts/test-build-seed.sh`.
+`scripts/test-build-seed.sh` tests the generator. It copies the generator into throwaway folders with small conventions, a scope list and a pointer rule of its own, so that it never depends on the real conventions. It covers a first run and a second run that changes nothing, the exact front matter of a scoped rule, an unscoped rule that equals its convention, the pointer rule, each fault and each refusal listed above, a failure of `awk` itself, and a Git checkout with `core.autocrlf=true` whose `.gitattributes` leaves the seed to be converted. It runs under `sh`, and under `dash` with `BUILD_SEED_TEST_SHELL=dash dash scripts/test-build-seed.sh`.
 
 ## Keeping the seed current
 
 No workflow runs the generator's check yet. Whether one should, and whether it is required, is the Commander's to decide in the open question Q0005. Until then, the guard before a merge is a written step in [CLAUDE.md](../../CLAUDE.md#git-and-pull-requests), like the Markdown linter's: `scripts/build-seed.sh --check` runs after the last rebase onto `master` and before a pull request that touches `conventions/`, `seed-sources/`, `scripts/build-seed.sh` or `seed/` is marked ready, also on a branch that predates the seed. It is the Forgemaster's step when building and the Quartermaster's when rebasing. It is not a required check.
 
-A stale seed that slips past that step merges and is released. The planned installer will run the check in its clone and refuse to install from a stale seed, so that such a version never reaches a project, and the next version repairs it with a `fix:` and `release:patch`. Two branches that both change a convention can conflict in `seed/`. Such a conflict is resolved by running the generator, never by editing the seed by hand.
+A stale seed that slips past that step merges and is released. The [installer](0006-installer.md#a-stale-seed-is-refused) runs the check in its clone and refuses to install from a stale seed, so that such a version never reaches a project, and the next version repairs it with a `fix:` and `release:patch`. Two branches that both change a convention can conflict in `seed/`. Such a conflict is resolved by running the generator, never by editing the seed by hand.

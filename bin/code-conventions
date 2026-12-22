@@ -1,0 +1,1007 @@
+#!/bin/sh
+# code-conventions: install or update the code conventions of
+# github.com/stimothy/code-conventions in a project, as Claude Code rule files.
+#
+# Usage:
+#   code-conventions [--dry-run] [<project>]   install or update the conventions
+#   code-conventions --help                    print this help
+#
+# It installs the version of the clone it runs from, fetches nothing and makes
+# no network request. How it decides each file is described in
+# docs/design/0006-installer.md of the clone.
+#
+# This script is a trimmed copy of bin/war-table of the Claude War Table,
+# release v1.0.2. It keeps that script's refusals, safety limits, plan, record
+# and re-run decisions, and drops its seeds, entry points and --check. A fix
+# to one copy has to be carried to the other by hand.
+#
+# Exit status: 0 on success, 1 when it refuses or fails, and 2 for a usage
+# error.
+
+set -eu
+
+LC_ALL=C
+export LC_ALL
+# Git must look only at the repositories named on its command line, and match
+# paths in their exact case.
+unset CDPATH GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR \
+  GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_PREFIX \
+  GIT_ICASE_PATHSPECS
+
+nl='
+'
+cr=$(printf '\r')
+# The two folders the installer manages, and the files it owns in them.
+RULES=.claude/rules/code-conventions
+CC_DIR=.claude/code-conventions
+GUIDE=$CC_DIR/README.md
+# The guide's path in the clone's seed/, which mirrors the project's .claude/.
+GUIDE_IN_SEED=${GUIDE#.claude/}
+REC=$CC_DIR/installed.txt
+# The new record is written here first, then moved over the record.
+REC_TMP=$CC_DIR/installed.txt.tmp
+# A name the installer acts on holds only these characters.
+NAME_CHARS='A-Za-z0-9._-'
+REPLY=
+# APPLIED is 1 once files may have been written; TMP_MADE is 1 while the
+# temporary record this run created exists.
+APPLIED=0
+TMP_MADE=0
+
+say() { printf '%s\n' "$*"; }
+err() { printf 'code-conventions: %s\n' "$*" >&2; }
+die() {
+  err "$*"
+  exit 1
+}
+
+usage() {
+  cat <<'EOF'
+Usage:
+  code-conventions [--dry-run] [<project>]
+  code-conventions --help
+
+Installs the code conventions into <project> as Claude Code rule files, or
+updates them there, from the clone of github.com/stimothy/code-conventions
+that this command belongs to. <project> defaults to the current directory and
+must be the top level of a git work tree. Run it again after updating the
+clone to update the project.
+
+  --dry-run   print what would be done, ask nothing and write nothing
+  --help      print this help
+EOF
+}
+
+usage_error() {
+  err "$*"
+  usage >&2
+  exit 2
+}
+
+# physical DIR: set REPLY to the physical path of the existing folder DIR.
+physical() {
+  REPLY=$(cd -P -- "$1" 2>/dev/null && pwd -P && echo .) || return 1
+  REPLY=${REPLY%.}
+  REPLY=${REPLY%"$nl"}
+}
+
+# safe_path PATH: succeed when PATH is relative and canonical, has no "." or
+# ".." component, and holds only letters, digits, ".", "_", "-" and "/".
+safe_path() {
+  case $1 in
+    '' | /* | *[!A-Za-z0-9._/-]*) return 1 ;;
+  esac
+  case /$1/ in
+    *//* | */./* | */../*) return 1 ;;
+  esac
+  return 0
+}
+
+# in_list ITEM LIST: succeed when ITEM is a line of the newline-ended LIST.
+in_list() {
+  case $nl$2 in
+    *"$nl$1$nl"*) return 0 ;;
+  esac
+  return 1
+}
+
+# sort_lines LIST: set REPLY to LIST sorted, without duplicates, newline-ended.
+sort_lines() {
+  if [ -n "$1" ]; then
+    REPLY=$(printf '%s' "$1" | sort -u)$nl
+  else
+    REPLY=
+  fi
+}
+
+# --- The clone --------------------------------------------------------------
+
+# locate_clone: set C to the physical path of the clone this command is in,
+# following symbolic links to the command without readlink -f.
+locate_clone() {
+  _f=$0
+  case $_f in
+    */*) ;;
+    *)
+      if [ -f "$_f" ]; then
+        _f=./$_f
+      else
+        _f=$(command -v -- "$_f") || die "cannot find where code-conventions is"
+      fi
+      ;;
+  esac
+  _n=0
+  while [ -L "$_f" ]; do
+    _n=$((_n + 1))
+    [ "$_n" -le 40 ] || die "too many symbolic links lead to $_f"
+    _l=$(readlink -- "$_f" && echo .) || die "cannot read the link $_f"
+    _l=${_l%.}
+    _l=${_l%"$nl"}
+    case $_l in
+      /*) _f=$_l ;;
+      *) _f=${_f%/*}/$_l ;;
+    esac
+  done
+  _d=${_f%/*}
+  [ -n "$_d" ] || _d=/
+  physical "$_d/.." || die "cannot find the clone that code-conventions runs from"
+  C=$REPLY
+  if [ ! -f "$C/bin/code-conventions" ] || [ ! -f "$C/scripts/build-seed.sh" ] ||
+    [ ! -d "$C/seed/rules/code-conventions" ] || [ ! -d "$C/seed/code-conventions" ]; then
+    die "$C does not look like a clone of the code conventions"
+  fi
+}
+
+# check_seed: stop unless the clone's seed is what its generator would write,
+# so that a stale seed never reaches a project.
+check_seed() {
+  if _out=$(sh "$C/scripts/build-seed.sh" --check </dev/null 2>&1); then
+    return 0
+  fi
+  printf '%s\n' "$_out" | sed 's/^/  | /' >&2
+  die "the clone's seed is stale or its sources are not valid, so it is not installed. Nothing was written or deleted. Update the clone to a release, or run scripts/build-seed.sh there and commit seed/, and run code-conventions again."
+}
+
+# shipped_file FILE: stop unless FILE in the clone is a regular file.
+shipped_file() {
+  if [ ! -f "$1" ] || [ -L "$1" ]; then
+    die "the clone's $1 is missing or is not a regular file"
+  fi
+}
+
+# list_shipped: set OWNED, the target paths this version ships. The list comes
+# only from the clone: every file under seed/rules/code-conventions/ and the
+# guide seed/code-conventions/README.md, never anything else of seed/.
+list_shipped() {
+  # locate_clone has proven both folders there; none of them may be a link.
+  for _d in seed seed/rules seed/rules/code-conventions seed/code-conventions; do
+    if [ -L "$C/$_d" ]; then
+      die "the clone's $_d is a symbolic link, so nothing is installed from it"
+    fi
+  done
+  # The names are read one per line below, so every one must be proven plain
+  # first: a name with a newline could name another path. One find marks each
+  # entry that is a symbolic link or anything else but a regular file or a
+  # folder, or whose name holds another character, with a line starting with
+  # "bad ", and prints every other regular file, starting with "./".
+  _s=$(cd -P -- "$C/seed/rules/code-conventions" &&
+    find . \( -name "*[!$NAME_CHARS]*" -o \( ! -type d ! -type f \) \) -exec printf 'bad %s\n' {} \; -o -type f -print) ||
+    die "cannot list the clone's seed/rules/code-conventions/"
+  case $nl$_s in
+    *"${nl}bad "*)
+      printf '%s\n' "$_s" | sed -n -e 's/[^ -~]/?/g' -e 's|^bad \./|  seed/rules/code-conventions/|p' >&2
+      die "the clone's seed/rules/code-conventions/ holds a symbolic link, something that is not a regular file, or a name with a character other than letters, digits, '.', '_' and '-', so nothing is installed from it"
+      ;;
+  esac
+  OWNED=
+  set -f
+  _ifs=$IFS
+  IFS=$nl
+  # shellcheck disable=SC2086 # split on newlines, globbing off
+  set -- $_s
+  IFS=$_ifs
+  set +f
+  for _p in "$@"; do
+    OWNED=$OWNED$RULES/${_p#./}$nl
+  done
+  [ -n "$OWNED" ] || die "the clone's seed/rules/code-conventions/ holds no rule file"
+  shipped_file "$C/seed/$GUIDE_IN_SEED"
+  OWNED=$OWNED$GUIDE$nl
+  sort_lines "$OWNED"
+  OWNED=$REPLY
+  check_seed_eol
+}
+
+# check_seed_eol: stop if a file the clone ships holds a carriage return. The
+# generator's check ignores them, but the installer copies the seed's bytes and
+# records their hashes, so every other checkout of the project would see such
+# a file as edited. A clone checked out with Windows line endings before
+# .gitattributes kept seed/ at Unix line endings keeps them after a pull.
+check_seed_eol() {
+  set -f
+  _ifs=$IFS
+  IFS=$nl
+  # shellcheck disable=SC2086 # split on newlines, globbing off
+  set -- $OWNED
+  IFS=$_ifs
+  set +f
+  for _p in "$@"; do
+    src_of "$_p"
+    if grep -q -- "$cr" "$REPLY"; then
+      die "the clone's seed/${_p#.claude/} holds a carriage return, so nothing is installed from the clone. Its git checked the seed out with Windows line endings before .gitattributes kept seed/ at Unix line endings, and a pull does not rewrite the files. Nothing was written or deleted. In $C, check the seed out again with 'git rm -r -q --cached -- seed && git checkout HEAD -- seed', and run code-conventions again."
+    fi
+  done
+}
+
+# src_of TARGET_PATH: set REPLY to the clone file that TARGET_PATH comes from.
+# seed/ mirrors the project's .claude/ folder.
+src_of() {
+  REPLY=$C/seed/${1#.claude/}
+}
+
+# clone_version: set VERSION and COMMIT for the record.
+clone_version() {
+  VERSION=unknown
+  COMMIT=unknown
+  _top=$(git -C "$C" rev-parse --show-toplevel 2>/dev/null </dev/null) || return 0
+  physical "$_top" || return 0
+  [ "$REPLY" = "$C" ] || return 0
+  COMMIT=$(git -C "$C" rev-parse --verify HEAD 2>/dev/null </dev/null) || {
+    COMMIT=unknown
+    return 0
+  }
+  VERSION=$(git -C "$C" describe --tags --always 2>/dev/null </dev/null) || VERSION=$COMMIT
+  if [ -n "$(git --no-optional-locks -C "$C" status --porcelain --untracked-files=normal 2>/dev/null </dev/null)" ]; then
+    VERSION=$VERSION-dirty
+  fi
+  case $VERSION$COMMIT in
+    *[!A-Za-z0-9._+-]*)
+      VERSION=unknown
+      COMMIT=unknown
+      ;;
+  esac
+}
+
+# --- The target -------------------------------------------------------------
+
+# check_target DIR: set T to the physical path of DIR, or stop unless it is
+# the top level of a git work tree other than / and the home directory.
+check_target() {
+  [ -d "$1" ] || die "$1 is not a folder"
+  physical "$1" || die "cannot enter $1"
+  T=$REPLY
+  [ "$T" != / ] || die "refusing to install into /"
+  case ${HOME-} in
+    /*) ;;
+    *) die "HOME is not set to an absolute path, so code-conventions cannot tell the home directory, which it never installs into; set HOME and run it again" ;;
+  esac
+  physical "$HOME" || die "HOME ($HOME) is not a folder code-conventions can enter, so it cannot tell the home directory, which it never installs into"
+  [ "$T" != "$REPLY" ] || die "refusing to install into the home directory ($T)"
+  _top=$(git -C "$T" -c core.fsmonitor=false rev-parse --show-toplevel 2>/dev/null </dev/null) ||
+    die "$T is not in a git work tree; code-conventions installs only into the top level of one"
+  physical "$_top" || die "cannot enter $_top"
+  [ "$REPLY" = "$T" ] ||
+    die "$T is not the top level of its git work tree ($REPLY is); run code-conventions there"
+}
+
+# unsafe PATH REASON: stop, because PATH cannot be written or deleted safely.
+unsafe() {
+  if [ "$APPLIED" = 1 ]; then
+    if [ "$TMP_MADE" = 1 ]; then rm -f -- "$T/$REC_TMP"; fi
+    die "refusing to touch $1: $2. The files were written, but the install record $REC was not saved. Run code-conventions again."
+  fi
+  die "refusing to touch $1: $2. Nothing was written or deleted."
+}
+
+# check_folders PATH: stop unless every folder on the way to PATH that exists
+# is a real folder, never a symbolic link, so that nothing is written or
+# deleted anywhere but at PATH itself.
+check_folders() {
+  _cur=$T
+  _rest=$1
+  while :; do
+    case $_rest in
+      */*)
+        _comp=${_rest%%/*}
+        _rest=${_rest#*/}
+        ;;
+      *) break ;;
+    esac
+    _cur=$_cur/$_comp
+    if [ -L "$_cur" ]; then
+      unsafe "$1" "${_cur#"$T"/} is a symbolic link"
+    elif [ -e "$_cur" ]; then
+      [ -d "$_cur" ] || unsafe "$1" "${_cur#"$T"/} is not a folder"
+    else
+      break
+    fi
+  done
+  return 0
+}
+
+# check_own_folders: stop unless each folder the installer manages in T is a
+# real folder or missing, never a symbolic link, wherever it leads.
+check_own_folders() {
+  for _d in .claude .claude/rules "$RULES" "$CC_DIR"; do
+    if [ -L "$T/$_d" ]; then
+      die "refusing to install: $_d is a symbolic link, and code-conventions installs only into real folders there. Nothing was written or deleted."
+    fi
+  done
+}
+
+# check_dest PATH: stop unless PATH can be written or deleted inside T: its
+# folders are real folders, and the file itself is missing or a regular file,
+# never a symbolic link.
+check_dest() {
+  check_folders "$1"
+  [ ! -L "$T/$1" ] || unsafe "$1" "it is a symbolic link"
+  if [ -e "$T/$1" ] && [ ! -f "$T/$1" ]; then
+    unsafe "$1" "it is not a regular file"
+  fi
+  return 0
+}
+
+# check_shipped_folders: stop unless the folders of every path this version
+# ships, and of the record, are real folders.
+check_shipped_folders() {
+  set -f
+  _ifs=$IFS
+  IFS=$nl
+  # shellcheck disable=SC2086 # split on newlines, globbing off
+  set -- $OWNED $REC
+  IFS=$_ifs
+  set +f
+  for _p in "$@"; do
+    check_folders "$_p"
+  done
+}
+
+# check_plan ACTIONS NEW-ACTIONS: stop unless every path whose action is one
+# of ACTIONS (a space-separated list) can be written or deleted safely, and
+# every path whose action is one of NEW-ACTIONS is still missing, so that a
+# file that appeared since the plan was made is never overwritten.
+check_plan() {
+  _acts=" $1 "
+  _new=" $2 "
+  set -f
+  _ifs=$IFS
+  IFS=$nl
+  # shellcheck disable=SC2086 # split on newlines, globbing off
+  set -- $PLAN
+  IFS=$_ifs
+  set +f
+  for _line in "$@"; do
+    case $_acts in
+      *" ${_line%% *} "*) check_dest "${_line##* }" ;;
+    esac
+    case $_new in
+      *" ${_line%% *} "*)
+        if [ -e "$T/${_line##* }" ] || [ -L "$T/${_line##* }" ]; then
+          unsafe "${_line##* }" "it already exists"
+        fi
+        ;;
+    esac
+  done
+}
+
+# hash FILE: set REPLY to the git hash of FILE's bytes, computed in T.
+hash() {
+  REPLY=$(git -C "$T" -c core.fsmonitor=false hash-object --no-filters --stdin <"$1") ||
+    die "cannot hash $1"
+}
+
+# --- The record -------------------------------------------------------------
+
+bad_record() {
+  die "the install record $REC is not valid (line $1: $2). Nothing was written or deleted. Fix the record, or remove it, and run code-conventions again."
+}
+
+# newer_record LINE: stop, because the record holds a line this version does
+# not know, which a newer version of code-conventions may have written.
+newer_record() {
+  die "the install record $REC is not valid (line $1 is not a version, commit or owned line). A newer version of code-conventions may have written it, so update the clone, usually with git pull, and run code-conventions again. Nothing was written or deleted. If no newer version wrote it, fix the record, or remove it."
+}
+
+# crlf_record LINE: stop, because the record was checked out with Windows line
+# endings.
+crlf_record() {
+  die "the install record $REC is not valid (line $1 ends in a carriage return). The project's git converts line endings when it checks files out, so the installed files there no longer match what was installed. Nothing was written or deleted. Stop git converting the files under .claude/, usually with the line '.claude/** -text' in the project's .gitattributes. A .gitattributes file in a deeper folder takes precedence, so change the rule there if there is one ('git check-attr text eol -- $REC' shows the values in effect). Then commit, or save outside the two folders, any change made in $RULES/ or $CC_DIR/ that should be kept, check those two folders out again with 'git rm -r -q --cached -- $RULES $CC_DIR && git checkout HEAD -- $RULES $CC_DIR', and run code-conventions again."
+}
+
+# read_record: validate the record in T, if any, and set OLD_OWNED ("hash
+# path" lines) and HAD_RECORD.
+read_record() {
+  OLD_OWNED=
+  HAD_RECORD=0
+  _paths=
+  if [ ! -e "$T/$REC" ]; then return 0; fi
+  [ -r "$T/$REC" ] || die "cannot read the install record $REC. Nothing was written or deleted."
+  HAD_RECORD=1
+  _n=0
+  while IFS= read -r _line || [ -n "$_line" ]; do
+    _n=$((_n + 1))
+    case $_line in
+      *"$cr") crlf_record "$_n" ;;
+    esac
+    case $_line in
+      '' | '#'*) ;;
+      'version '* | 'commit '*)
+        case ${_line#* } in
+          '' | *[!A-Za-z0-9._+-]*) bad_record "$_n" "the version is not a plain word" ;;
+        esac
+        ;;
+      'owned '*)
+        _rest=${_line#owned }
+        _h=${_rest%% *}
+        _p=${_rest#* }
+        [ "$_h" != "$_rest" ] || bad_record "$_n" "an owned line needs a hash and a path"
+        case $_h in
+          *[!0-9a-f]*) bad_record "$_n" "the hash is not hexadecimal" ;;
+        esac
+        [ "${#_h}" -eq 40 ] || [ "${#_h}" -eq 64 ] || bad_record "$_n" "the hash has the wrong length"
+        safe_path "$_p" || bad_record "$_n" "the path is absolute, has a '..' or is not plain"
+        # code-conventions owns only the files under its rules folder, matched
+        # with the trailing slash, and the guide.
+        case $_p in
+          "$RULES"/?* | "$GUIDE") ;;
+          *) bad_record "$_n" "code-conventions never owns $_p" ;;
+        esac
+        ! in_list "$_p" "$_paths" || bad_record "$_n" "the path is listed twice"
+        _paths=$_paths$_p$nl
+        OLD_OWNED=$OLD_OWNED$_h' '$_p$nl
+        ;;
+      *) newer_record "$_n" ;;
+    esac
+  done <"$T/$REC"
+  # An owned path that differs from a shipped path only by case could name
+  # a shipped file on a file system that ignores case.
+  _clash=$(CC_A=$_paths CC_B=$OWNED awk 'BEGIN {
+    n = split(ENVIRON["CC_B"], b, "\n"); for (i = 1; i <= n; i++) if (b[i] != "") { exact[b[i]] = 1; low[tolower(b[i])] = 1 }
+    n = split(ENVIRON["CC_A"], a, "\n")
+    for (i = 1; i <= n; i++) if (a[i] != "" && !(a[i] in exact) && (tolower(a[i]) in low)) { print a[i]; exit }
+  }') || die "cannot check the install record $REC"
+  if [ -n "$_clash" ]; then
+    die "the install record $REC is not valid (code-conventions never owns $_clash, which differs from a file it ships only by case). Nothing was written or deleted. Fix the record, or remove it, and run code-conventions again."
+  fi
+}
+
+# old_hash PATH: set REPLY to PATH's hash in the old record, or empty.
+old_hash() {
+  _x=$nl$OLD_OWNED
+  _y=${_x%%" $1$nl"*}
+  if [ "$_y" = "$_x" ]; then
+    REPLY=
+  else
+    REPLY=${_y##*"$nl"}
+  fi
+}
+
+# --- The plan ---------------------------------------------------------------
+# PLAN holds one line per decision: "action new-hash old-hash path", with "-"
+# for a missing hash. Actions:
+#   write    an owned file that is missing: write it
+#   update   an owned file as installed: overwrite it with this version
+#   adopt    an owned file identical to this version but not recorded: record it
+#   same     an owned file identical to this version and recorded: nothing
+#   ask      an owned file edited, or never installed: keep unless told otherwise
+#   delete   a file no longer shipped and as installed: delete it
+#   gone     a file no longer shipped and already missing: forget it
+#   retired  a file no longer shipped but edited: keep it
+#   untracked  a file no longer shipped and as installed, but not tracked by
+#            git: keep it, because it could not be restored
+#   linked   a file no longer shipped that is a link or not a regular file:
+#            keep it, never delete a link
+#   foreign  a file in the installed folders that is neither shipped nor
+#            recorded: leave it, and report it
+# ODD counts the entries in the installed folders whose names hold other
+# characters; they are left as they are and reported, never read by name.
+
+add_plan() {
+  PLAN=$PLAN$1' '${2:--}' '${3:--}' '$4$nl
+}
+
+plan_owned() {
+  set -f
+  _ifs=$IFS
+  IFS=$nl
+  # shellcheck disable=SC2086 # split on newlines, globbing off
+  set -- $OWNED
+  IFS=$_ifs
+  set +f
+  for _p in "$@"; do
+    src_of "$_p"
+    _src=$REPLY
+    hash "$_src"
+    _hs=$REPLY
+    old_hash "$_p"
+    _ho=$REPLY
+    if [ -L "$T/$_p" ] || { [ -e "$T/$_p" ] && [ ! -f "$T/$_p" ]; }; then
+      add_plan ask "$_hs" "$_ho" "$_p"
+      ASKED=$ASKED"- $_p$nl"
+    elif [ ! -e "$T/$_p" ]; then
+      add_plan write "$_hs" "$_ho" "$_p"
+    elif cmp -s "$_src" "$T/$_p"; then
+      if [ "$_ho" = "$_hs" ]; then
+        add_plan same "$_hs" "$_ho" "$_p"
+      else
+        add_plan adopt "$_hs" "$_ho" "$_p"
+      fi
+    else
+      hash "$T/$_p"
+      if [ -n "$_ho" ] && [ "$REPLY" = "$_ho" ]; then
+        add_plan update "$_hs" "$_ho" "$_p"
+      else
+        add_plan ask "$_hs" "$_ho" "$_p"
+        ASKED=$ASKED"$REPLY $_p$nl"
+      fi
+    fi
+  done
+}
+
+plan_retired() {
+  set -f
+  _ifs=$IFS
+  IFS=$nl
+  # shellcheck disable=SC2086 # split on newlines, globbing off
+  set -- $OLD_OWNED
+  IFS=$_ifs
+  set +f
+  for _line in "$@"; do
+    _ho=${_line%% *}
+    _p=${_line#* }
+    if in_list "$_p" "$OWNED"; then continue; fi
+    check_folders "$_p"
+    if [ -L "$T/$_p" ] || { [ -e "$T/$_p" ] && [ ! -f "$T/$_p" ]; }; then
+      add_plan linked - "$_ho" "$_p"
+    elif [ ! -e "$T/$_p" ]; then
+      add_plan gone - "$_ho" "$_p"
+    else
+      hash "$T/$_p"
+      if [ "$REPLY" != "$_ho" ]; then
+        add_plan retired - "$_ho" "$_p"
+      elif git -C "$T" -c core.fsmonitor=false ls-files --error-unmatch -- "$_p" >/dev/null 2>&1 </dev/null; then
+        add_plan delete - "$_ho" "$_p"
+      else
+        # Delete only what git tracks, so that anything the installer deletes
+        # without asking can be restored from git.
+        add_plan untracked - "$_ho" "$_p"
+      fi
+    fi
+  done
+}
+
+# plan_foreign: add a foreign line for every file in the two installed folders
+# that this version does not ship and the record does not own, apart from the
+# record and its temporary file, and set ODD. The files are never read,
+# written or deleted.
+plan_foreign() {
+  ODD=0
+  _list=
+  for _d in "$RULES" "$CC_DIR"; do
+    [ -d "$T/$_d" ] || continue
+    # An entry whose name holds another character, such as a newline, is
+    # pruned with everything below it and only counted, as a line "odd".
+    # Every other entry that is not a folder is printed, starting with "./".
+    _found=$(cd -P -- "$T/$_d" &&
+      find . -name "*[!$NAME_CHARS]*" -prune -exec printf 'odd\n' \; -o ! -type d -print) ||
+      die "cannot list $_d"
+    set -f
+    _ifs=$IFS
+    IFS=$nl
+    # shellcheck disable=SC2086 # split on newlines, globbing off
+    set -- $_found
+    IFS=$_ifs
+    set +f
+    for _p in "$@"; do
+      if [ "$_p" = odd ]; then
+        ODD=$((ODD + 1))
+        continue
+      fi
+      _p=$_d/${_p#./}
+      case $_p in
+        "$REC" | "$REC_TMP") continue ;;
+      esac
+      if in_list "$_p" "$OWNED"; then continue; fi
+      old_hash "$_p"
+      [ -z "$REPLY" ] || continue
+      _list=$_list$_p$nl
+    done
+  done
+  sort_lines "$_list"
+  set -f
+  _ifs=$IFS
+  IFS=$nl
+  # shellcheck disable=SC2086 # split on newlines, globbing off
+  set -- $REPLY
+  IFS=$_ifs
+  set +f
+  for _p in "$@"; do
+    add_plan foreign - - "$_p"
+  done
+}
+
+# make_plan: set PLAN for T, with ASKED ("hash path" of each file it would
+# ask about, "-" for one that is not a regular file) and REC_STATE (the hash
+# of the record, or "none"), so that a second plan can be compared with it.
+make_plan() {
+  PLAN=
+  ASKED=
+  check_own_folders
+  check_shipped_folders
+  check_dest "$REC"
+  check_dest "$REC_TMP"
+  # read_record speaks first, so an unreadable record gets its own message.
+  read_record
+  REC_STATE=none
+  if [ -f "$T/$REC" ]; then
+    hash "$T/$REC"
+    REC_STATE=$REPLY
+  fi
+  plan_owned
+  plan_retired
+  plan_foreign
+  check_plan "write update delete" "write"
+}
+
+# plan_has ACTION: succeed when the plan holds ACTION.
+plan_has() {
+  case $nl$PLAN in
+    *"$nl$1 "*) return 0 ;;
+  esac
+  return 1
+}
+
+# --- The new record ---------------------------------------------------------
+
+# build_record: set RECORD to the record this run leaves behind.
+build_record() {
+  _owned=
+  set -f
+  _ifs=$IFS
+  IFS=$nl
+  # shellcheck disable=SC2086 # split on newlines, globbing off
+  set -- $PLAN
+  IFS=$_ifs
+  set +f
+  for _line in "$@"; do
+    _act=${_line%% *}
+    _rest=${_line#* }
+    _hs=${_rest%% *}
+    _rest=${_rest#* }
+    _ho=${_rest%% *}
+    _p=${_rest#* }
+    case $_act in
+      write | update | adopt | same | overwrite) _owned=$_owned"owned $_hs $_p$nl" ;;
+      ask | kept | retired | linked | untracked)
+        if [ "$_ho" != - ]; then _owned=$_owned"owned $_ho $_p$nl"; fi
+        ;;
+    esac
+  done
+  # Sort the owned lines by path.
+  if [ -n "$_owned" ]; then
+    _owned=$(printf '%s' "$_owned" | sort -k 3)$nl
+  fi
+  RECORD="# The code conventions' install record, written by code-conventions from
+# github.com/stimothy/code-conventions. Do not edit it.
+# version and commit name the version of the conventions installed. Each owned
+# line is a file code-conventions owns, with the git hash of the content it
+# installed.
+version $VERSION
+commit $COMMIT
+$_owned"
+}
+
+# --- Install ----------------------------------------------------------------
+
+print_plan() {
+  _same=0
+  _shown=0
+  set -f
+  _ifs=$IFS
+  IFS=$nl
+  # shellcheck disable=SC2086 # split on newlines, globbing off
+  set -- $PLAN
+  IFS=$_ifs
+  set +f
+  for _line in "$@"; do
+    _act=${_line%% *}
+    _ho=${_line#* * }
+    _ho=${_ho%% *}
+    _p=${_line##* }
+    case $_act in
+      write) say "  write    $_p" ;;
+      update) say "  update   $_p (unchanged since it was installed)" ;;
+      adopt) say "  adopt    $_p (already identical to this version)" ;;
+      ask)
+        if [ -L "$T/$_p" ] || [ ! -f "$T/$_p" ]; then
+          say "  keep     $_p (not a regular file; code-conventions never writes through a link)"
+        elif [ "$_ho" = - ]; then
+          say "  ask      $_p (code-conventions did not install it; kept unless you say to overwrite it)"
+        else
+          say "  ask      $_p (edited since it was installed; kept unless you say to overwrite it)"
+        fi
+        ;;
+      delete) say "  delete   $_p (no longer shipped, and unchanged since it was installed)" ;;
+      gone) say "  forget   $_p (no longer shipped, and already gone)" ;;
+      retired) say "  keep     $_p (no longer shipped, but edited since it was installed)" ;;
+      linked) say "  keep     $_p (no longer shipped; code-conventions never deletes a link or anything but a regular file)" ;;
+      untracked) say "  keep     $_p (no longer shipped; kept because git does not track it, so it could not be restored. Delete it yourself, or add it to git and run code-conventions again)" ;;
+      foreign) say "  leave    $_p (code-conventions did not install it and does not ship it)" ;;
+      same) _same=$((_same + 1)) ;;
+    esac
+    case $_act in
+      same) ;;
+      *) _shown=$((_shown + 1)) ;;
+    esac
+  done
+  if [ "$ODD" -gt 0 ]; then
+    say "  leave    $ODD entries whose names hold characters other than letters, digits, '.', '_' and '-'"
+    _shown=$((_shown + 1))
+  fi
+  if [ "$_shown" = 0 ]; then
+    say "  nothing to do: all $_same files are up to date"
+  elif [ "$_same" -gt 0 ]; then
+    say "  ($_same other files are up to date)"
+  fi
+}
+
+# ask_files: turn each "ask" into "overwrite" or "kept", asking on the
+# terminal when there is one.
+ask_files() {
+  _new=
+  set -f
+  _ifs=$IFS
+  IFS=$nl
+  # shellcheck disable=SC2086 # split on newlines, globbing off
+  set -- $PLAN
+  IFS=$_ifs
+  set +f
+  for _line in "$@"; do
+    case $_line in
+      'ask '*)
+        _rest=${_line#ask }
+        _p=${_line##* }
+        _ans=
+        if [ "$TTY" = 1 ] && [ ! -L "$T/$_p" ] && [ -f "$T/$_p" ]; then
+          printf 'code-conventions: %s differs from this version. Overwrite it? [y/N] ' "$_p"
+          read -r _ans || _ans=
+        fi
+        case $_ans in
+          y | Y | yes | YES | Yes) _line="overwrite $_rest" ;;
+          *) _line="kept $_rest" ;;
+        esac
+        ;;
+    esac
+    _new=$_new$_line$nl
+  done
+  PLAN=$_new
+}
+
+# put_file SOURCE PATH: copy SOURCE to PATH in T as it is.
+put_file() {
+  mkdir -p -- "$T/${2%/*}"
+  cp -- "$1" "$T/$2"
+}
+
+# remove_file PATH: delete PATH in T, and then its folder, such as the folder
+# of a subject that is gone, when that is now empty. check_plan has proven
+# the folder a real one inside the installed folders.
+remove_file() {
+  rm -f -- "$T/$1"
+  _dir=${1%/*}
+  # A folder that cannot be listed counts as not empty, and is kept.
+  _entries=$(ls -A -- "$T/$_dir") || _entries=unknown
+  if [ -z "$_entries" ]; then
+    rmdir -- "$T/$_dir"
+  fi
+}
+
+apply_plan() {
+  set -f
+  _ifs=$IFS
+  IFS=$nl
+  # shellcheck disable=SC2086 # split on newlines, globbing off
+  set -- $PLAN
+  IFS=$_ifs
+  set +f
+  for _line in "$@"; do
+    _act=${_line%% *}
+    _p=${_line##* }
+    case $_act in
+      write | update | overwrite)
+        src_of "$_p"
+        put_file "$REPLY" "$_p"
+        ;;
+      delete) remove_file "$_p" ;;
+    esac
+  done
+}
+
+write_record() {
+  if [ -f "$T/$REC" ] && printf '%s' "$RECORD" | cmp -s - "$T/$REC"; then
+    return 0
+  fi
+  mkdir -p -- "$T/${REC%/*}"
+  check_dest "$REC_TMP"
+  # Replace the record whole, so that a failed save leaves the old one. The
+  # temporary record is created anew and exclusively, so the write fails
+  # rather than going into a file that is already there.
+  rm -f -- "$T/$REC_TMP"
+  if (set -C && printf '%s' "$RECORD" >"$T/$REC_TMP"); then
+    TMP_MADE=1
+    # Check the record's destination again right before the save.
+    check_dest "$REC"
+    if mv -f -- "$T/$REC_TMP" "$T/$REC"; then
+      TMP_MADE=0
+      RECORD_WRITTEN=1
+      return 0
+    fi
+  fi
+  rm -f -- "$T/$REC_TMP"
+  die "the files were written, but the install record $REC was not saved. Run code-conventions again."
+}
+
+print_report() {
+  _kept=
+  _retired=
+  _linked=
+  _untracked=
+  _foreign=
+  set -f
+  _ifs=$IFS
+  IFS=$nl
+  # shellcheck disable=SC2086 # split on newlines, globbing off
+  set -- $PLAN
+  IFS=$_ifs
+  set +f
+  for _line in "$@"; do
+    _act=${_line%% *}
+    _p=${_line##* }
+    case $_act in
+      kept)
+        src_of "$_p"
+        _kept=$_kept"  $_p (this version: $REPLY)$nl"
+        ;;
+      retired) _retired=$_retired"  $_p$nl" ;;
+      linked) _linked=$_linked"  $_p$nl" ;;
+      untracked) _untracked=$_untracked"  $_p$nl" ;;
+      foreign) _foreign=$_foreign"  $_p$nl" ;;
+    esac
+  done
+  if [ -n "$_kept" ]; then
+    say ""
+    say "Kept, not overwritten, because they differ from this version and"
+    say "code-conventions did not install them or they were edited since. Compare each"
+    say "with this version, and run code-conventions again in a terminal to be asked"
+    say "again. A project's own deviation from a convention belongs in a rule file of"
+    say "its own outside $RULES/, as $GUIDE says:"
+    printf '%s' "$_kept"
+  fi
+  if [ -n "$_retired" ]; then
+    say ""
+    say "Kept, though this version no longer ships them, because they were edited since"
+    say "they were installed. They are still listed in $REC:"
+    printf '%s' "$_retired"
+  fi
+  if [ -n "$_untracked" ]; then
+    say ""
+    say "Kept, though this version no longer ships them and they are unchanged, because"
+    say "git does not track them, so they could not be restored from git. Delete each"
+    say "yourself, or add it to git and run code-conventions again. They are still"
+    say "listed in $REC:"
+    printf '%s' "$_untracked"
+  fi
+  if [ -n "$_linked" ]; then
+    say ""
+    say "Kept, though this version no longer ships them, because each is a link or is not"
+    say "a regular file, and code-conventions never deletes one. They are still listed"
+    say "in $REC:"
+    printf '%s' "$_linked"
+  fi
+  if [ -n "$_foreign" ]; then
+    say ""
+    say "Left as they are, because code-conventions did not install them and this"
+    say "version does not ship them. A Markdown file under $RULES/"
+    say "loads as a rule like the installed ones, so move a rule of the project's own"
+    say "out of that folder, such as into .claude/rules/code-conventions-local.md:"
+    printf '%s' "$_foreign"
+  fi
+  if [ "$ODD" -gt 0 ]; then
+    say ""
+    say "Left as they are: $ODD entries in $RULES/ or $CC_DIR/ have names"
+    say "with characters other than letters, digits, '.', '_' and '-'. code-conventions"
+    say "never installed them. List them with:"
+    say "  find $RULES $CC_DIR -name '*[!$NAME_CHARS]*'"
+  fi
+}
+
+install() {
+  check_target "$1"
+  # This repository does not install the conventions on itself.
+  [ "$T" != "$C" ] ||
+    die "refusing to install into $T, which is the clone of the code conventions that code-conventions runs from; the clone does not install them on itself. Run code-conventions at the top of another project, or give that project's path. Nothing was written or deleted."
+  check_seed
+  list_shipped
+  clone_version
+  make_plan
+  TTY=0
+  if [ -t 0 ] && [ -t 1 ]; then TTY=1; fi
+
+  say "code-conventions: the code conventions $VERSION, from $C"
+  say "code-conventions: into $T"
+  if [ "$HAD_RECORD" = 0 ]; then
+    say "code-conventions: no install record found, so this is a first install."
+  fi
+  if [ "$DRY" = 1 ]; then
+    say "Plan (dry run: nothing will be asked or written):"
+  else
+    say "Plan:"
+  fi
+  print_plan
+  if [ "$DRY" = 1 ]; then
+    say ""
+    say "Dry run: nothing was written."
+    return 0
+  fi
+
+  _plan1=$PLAN
+  _asked1=$ASKED
+  _rec1=$REC_STATE
+  _odd1=$ODD
+  ask_files
+  _answered=$PLAN
+  # Plan again: the project may have changed while code-conventions was waiting.
+  make_plan
+  if [ "$PLAN" != "$_plan1" ] || [ "$ASKED" != "$_asked1" ] || [ "$REC_STATE" != "$_rec1" ] ||
+    [ "$ODD" != "$_odd1" ]; then
+    die "the project changed while code-conventions was waiting. Nothing was written or deleted. Run code-conventions again."
+  fi
+  PLAN=$_answered
+  check_plan "write update overwrite delete" "write"
+  APPLIED=1
+  apply_plan
+  build_record
+  RECORD_WRITTEN=0
+  write_record
+  if [ "$RECORD_WRITTEN" = 1 ]; then
+    say "  record   $REC"
+  fi
+  print_report
+  say ""
+  if [ "$RECORD_WRITTEN" = 0 ] && ! plan_has write && ! plan_has update &&
+    ! plan_has overwrite && ! plan_has delete; then
+    say "Done. Nothing changed."
+  else
+    say "Done. Review the changes with git status, and commit them."
+  fi
+}
+
+# --- Main -------------------------------------------------------------------
+
+main() {
+  DRY=0
+  HAVE_TARGET=0
+  TARGET=.
+  while [ $# -gt 0 ]; do
+    case $1 in
+      --help)
+        usage
+        exit 0
+        ;;
+      --dry-run) DRY=1 ;;
+      -*) usage_error "unknown option: $1 (give a project path that starts with a dash as ./$1)" ;;
+      *)
+        [ "$HAVE_TARGET" = 0 ] || usage_error "only one project can be given"
+        [ -n "$1" ] || usage_error "the project path is empty"
+        HAVE_TARGET=1
+        TARGET=$1
+        ;;
+    esac
+    shift
+  done
+  command -v git >/dev/null 2>&1 || die "git is required"
+  locate_clone
+  install "$TARGET"
+}
+
+main "$@"
