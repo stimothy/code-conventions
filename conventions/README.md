@@ -13,7 +13,7 @@ A convention that holds for two subjects goes with the broader one, such as `jav
 
 A folder is created together with its first topic.
 
-Sometimes a general convention needs a detail for one subject. The subject's file then holds only that detail and links to the general convention. Within that subject, the more specific rule wins.
+Sometimes a general convention needs a detail for one subject. The subject's file then holds only that detail and links to the general convention. Within that subject, the more specific rule wins. Where a framework imposes a structure, the framework wins over the conventions, as [Frameworks](general/frameworks.md) says.
 
 ## How a convention is written
 
@@ -66,6 +66,7 @@ Every topic has a row here, `general` first and then the other subjects in alpha
 | `general` | General | [Docblocks](general/docblocks.md) | Document everything public or exported with a docblock in the format of the language, and say what the signature cannot. |
 | `general` | General | [File layout](general/file-layout.md) | Order imports alphabetically within the groups of the language, and order the contents of a file from constants to private functions. |
 | `general` | General | [Formatting and linting](general/formatting-and-linting.md) | Use a formatter and a linter in every project, with the tools the project picks, and configure the linter to fit the conventions when the project sets it up. |
+| `general` | General | [Frameworks](general/frameworks.md) | Where a framework imposes a structure, follow it, and follow the conventions in what it leaves open. |
 | `general` | General | [Naming](general/naming.md) | Let names and well-scoped functions carry the meaning instead of comments, avoid abbreviations that are not well known, and follow each language's customary naming style, with kebab-case file names where it has no settled custom. |
 | `general` | General | [Test structure](general/test-structure.md) | Write tests in the arrange, act, assert (AAA) format, lean on well-named private helpers, and share helpers for common objects. |
 | `general` | General | [Testing](general/testing.md) | Work by TDD principles, follow the testing pyramid, weigh the merit, quality and cost of each test, focus on 80% code coverage, and never weaken a check to get past a failure. |

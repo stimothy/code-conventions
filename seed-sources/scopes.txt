@@ -20,6 +20,7 @@ general/architecture.md always
 general/design-principles.md always
 general/directories.md always
 general/formatting-and-linting.md always
+general/frameworks.md always
 general/naming.md always
 general/testing.md always
 
