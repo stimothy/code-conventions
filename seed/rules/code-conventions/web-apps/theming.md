@@ -7,15 +7,17 @@ paths:
   - "**/theme*/**"
   - "**/tailwind.config.*"
   - "**/*.html"
+  - "**/*.{blade.php,cshtml,razor,aspx,haml,slim,twig,njk,hbs,handlebars,ejs,pug,liquid,jsp,ftl,ftlh,gohtml,heex}"
+  - "**/*.html.{erb,eex,j2,jinja,jinja2}"
 ---
 
 # Theming
 
-How a web app gets its colors in React, Angular and similar frameworks.
+How a web app gets its colors. The shared theme holds in React, Angular and similar frameworks, and the light, dark and color-blind themes hold in every web app, including one whose pages are rendered on the server.
 
 ## Take colors from a shared theme
 
-Create a theme that defines the colors of the web app, and have the whole web app, its components included, take its colors from there.
+In React, Angular and similar frameworks, create a theme that defines the colors of the web app, and have the whole web app, its components included, take its colors from there.
 
 Color schemes then match across the web app. When each part picks its own colors, they drift apart, and a change of color has to be made in every part.
 
@@ -86,7 +88,7 @@ Support color blindness when building a web app, with a theme that the user can 
 - **Deutan:** red and green are hard to tell apart, because the cones for green are missing or work differently.
 - **Tritan:** blue is hard to tell apart from green, and yellow from red or pink, because the cones for blue are missing or work differently.
 
-Cones are the cells in the eye that sense color. Each of these themes has a light and a dark version, like the default one.
+Cones are the cells in the eye that sense color. A theme here is a set of colors that replaces the default ones, whether or not the web app takes its colors from a shared theme. Each of these themes has a light and a dark version, like the default colors.
 
 People with color blindness cannot easily tell apart some colors that look different to others, and which colors those are depends on the type. A theme for each type can use colors that people with that type can tell apart.
 

@@ -72,4 +72,4 @@ Every topic has a row here, `general` first and then the other subjects in alpha
 | `databases` | Tool | [Queries](databases/queries.md) | Focus on querying a database through an ORM, an entity framework or another structured data access layer, rather than writing raw queries, and check a part of a query that cannot be bound against a fixed list of allowed values. |
 | `web-apps` | Platform | [Components](web-apps/components.md) | Focus on reusable components instead of custom building every part of a web app. |
 | `web-apps` | Platform | [Testing](web-apps/testing.md) | Think about the time and memory of rendering the DOM in tests, and group it where possible without sacrificing quality: one render per test, with every check on that state in the same test. |
-| `web-apps` | Platform | [Theming](web-apps/theming.md) | Take colors from a shared theme, with a light and a dark version and a theme for each type of color blindness. |
+| `web-apps` | Platform | [Theming](web-apps/theming.md) | Support a light and a dark theme and a theme for each type of color blindness in every web app, and take colors from a shared theme in React, Angular and similar frameworks. |
