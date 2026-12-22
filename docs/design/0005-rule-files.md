@@ -3,7 +3,7 @@ id: "0005"
 title: Rule files
 description: "How the conventions become Claude Code rule files in a committed seed/: the scope list and where each convention loads, the generator and its check, and what keeps the seed current."
 createdAt: 2026-12-21T22:41:14Z
-updatedAt: 2026-12-22T06:58:36Z
+updatedAt: 2026-12-22T07:13:51Z
 ---
 
 # Rule files
@@ -67,11 +67,11 @@ Each convention loads in one of three ways, decided rule by rule and not by its 
 | `databases/queries.md` | For source files | `source-files` |
 | `web-apps/components.md` | For one kind of file | Component files, files in a `components` folder, and HTML |
 | `web-apps/testing.md` | For one kind of file | Test files of JavaScript and TypeScript, `__tests__` folders, and component files |
-| `web-apps/theming.md` | For one kind of file | Stylesheets, component files, theme files and folders, the Tailwind configuration, and HTML |
+| `web-apps/theming.md` | For one kind of file | Stylesheets, component files, theme files and folders, the Tailwind configuration, HTML, and server-side templates |
 
 The scope list holds the exact globs. Every glob starts with `**/`, so it matches in the packages of a monorepo as well as at the root. The rules that load always come to about 22,600 characters, roughly 5,500 tokens, in every session.
 
-The working rules of testing load always, because which tests to write is decided before a test file exists. The structure of a test loads for every source file and not for test files only, because an agent working test-first writes a new test file before a rule scoped to test files could arrive, and because some languages keep tests inside source files. The database convention loads for every source file, because a query can be written in any of them, including the controllers it is meant to keep queries out of. A project without a database is meant to leave that subject out when it installs, which a later change to the installer is to offer ([D0034](../decisions/2026-12-21.md#d0034-a-project-leaves-subjects-out)).
+The working rules of testing load always, because which tests to write is decided before a test file exists. The structure of a test loads for every source file and not for test files only, because an agent working test-first writes a new test file before a rule scoped to test files could arrive, and because some languages keep tests inside source files. The database convention loads for every source file, because a query can be written in any of them, including the controllers it is meant to keep queries out of. A project without a database is meant to leave that subject out when it installs, which a later change to the installer is to offer ([D0034](../decisions/2026-12-21.md#d0034-a-project-leaves-subjects-out)). Theming also loads for the templates of a web app rendered on the server, such as Blade, Razor, ERB, Twig, Jinja and Handlebars, because its light, dark and color-blind themes hold in every web app ([D0045](../decisions/2026-12-22.md#d0045-web-app-scope-linter-setup-and-file-names)). Components and web-app Testing do not, because they hold only in React, Angular and similar frameworks.
 
 A scope is cheap to change: one line of the scope list, a regenerated seed and a release. A change that alters only where a convention loads is a `fix:` with `release:patch`, and a scope never reaches further than the convention's opening sentences say it covers ([D0035](../decisions/2026-12-21.md#d0035-release-label-of-a-scope-change)).
 
@@ -81,9 +81,10 @@ A rule that loads by path can be silently absent: for a language missing from th
 
 ### Known misses and facts not confirmed
 
-Two misses are known and accepted:
+Three misses are known and accepted:
 
 - React written in `.js` files outside a `components` folder does not load the web-app rules, because `**/*.js` would load them in every backend JavaScript project.
+- A server-side template whose extension does not set it apart, such as a plain `.php`, `.tmpl`, `.erb`, `.eex`, `.j2`, `.jinja` or `.mustache` file, does not load Theming, because those extensions also name code and files that are not pages. ERB, EEx and Jinja templates load it when their names end in `.html` followed by the template's extension, such as `*.html.erb`, `*.html.eex` or `*.html.j2`.
 - Generated or vendored files match the shared list of source files, so the rules scoped to it also load for them. That is harmless.
 
 Two facts about Claude Code are not confirmed: whether it matches globs with regard to letter case, and whether `**/` reaches into folders whose names start with a dot. Until both are confirmed, a scoped rule may stay absent for a file whose extension is written in capitals, such as `App.TSX`, or for a file in a folder such as `.storybook/`.

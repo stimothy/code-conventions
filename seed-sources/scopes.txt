@@ -33,4 +33,4 @@ databases/queries.md @source-files
 # One kind of file.
 web-apps/components.md **/*.{jsx,tsx,vue,svelte,astro} **/*.component.{ts,js,html} **/components/** **/*.html
 web-apps/testing.md **/*.{test,spec}.{js,jsx,ts,tsx,mjs,cjs} **/__tests__/** **/*.{jsx,tsx,vue,svelte,astro} **/*.component.{ts,js,html}
-web-apps/theming.md **/*.{css,scss,sass,less,styl,pcss} **/*.{jsx,tsx,vue,svelte,astro} **/*.component.{ts,html} **/*theme*.* **/theme*/** **/tailwind.config.* **/*.html
+web-apps/theming.md **/*.{css,scss,sass,less,styl,pcss} **/*.{jsx,tsx,vue,svelte,astro} **/*.component.{ts,html} **/*theme*.* **/theme*/** **/tailwind.config.* **/*.html **/*.{blade.php,cshtml,razor,aspx,haml,slim,twig,njk,hbs,handlebars,ejs,pug,liquid,jsp,ftl,ftlh,gohtml,heex} **/*.html.{erb,eex,j2,jinja,jinja2}
