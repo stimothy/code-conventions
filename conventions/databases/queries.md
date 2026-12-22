@@ -4,18 +4,20 @@ How code queries a database, in any language.
 
 ## Focus on structured data access
 
-Focus on querying a database through an ORM, an entity framework or another structured data access layer, rather than writing raw queries.
+Focus on querying a database through an ORM, an entity framework or another structured data access layer, rather than writing raw queries. The structured ways rank equally, because each binds its values: this convention sets no order among them, and a project that has more than one chooses.
 
 - **ORM (object-relational mapper):** a library that maps database tables to classes and rows to objects, and writes the SQL for you, such as Hibernate for Java.
 - **Entity framework:** an ORM built around entities, the classes that describe the data your software stores, such as Entity Framework for .NET.
-- **Other structured data access layer:** a library that gives queries a fixed structure without mapping tables to classes, such as PDO for PHP. PDO still takes SQL text, so it counts as structured when it is used with prepared statements and bound values: the SQL holds placeholders, and the values are passed separately.
+- **Other structured data access layer:** a library that gives queries a fixed structure without mapping tables to classes, such as PDO for PHP. PDO still takes SQL text, so it counts as structured when it is used with prepared statements and bound values: the SQL holds placeholders, and the values are passed separately. SQL with bound values through such a layer is structured, not a raw query, even when the project writes all its SQL by hand.
 - **Raw query:** SQL text that goes to the database without such a layer or past it, such as through the raw SQL method of an ORM.
 
-A raw query is fine when the structured way cannot do it well, such as for a complex report. Always bind its values, and never paste them into the SQL text. A part that cannot be bound is [checked against allowed values](#check-what-cannot-be-bound-against-allowed-values).
+This convention covers every database, whatever its query language. Its definitions, the tools it names and its examples are SQL, and its rules hold for any query language in the same way: go through a structured layer where there is one, bind values and never paste them into the query, and check a part that cannot be bound against allowed values.
+
+A raw query is fine when the structured way cannot do it well, such as for a complex report. Always bind its values, and never paste them into the query. Where a query language takes values as typed arguments apart from its text, passing them that way is binding. A part that cannot be bound is [checked against allowed values](#check-what-cannot-be-bound-against-allowed-values).
 
 A database is outside your own code, so the structured layer belongs in the adapter behind a [port](../general/architecture.md#focus-on-plug-and-play-ports). Rows are outside data. If the layer returns them as associative arrays or other untyped values, or gives them a type only by a cast or a generic, the adapter [checks each row as it turns it into a typed object](../general/data-objects.md#use-typed-objects-not-associative-arrays). Where the layer builds the typed object itself from a mapping the project declares, as Entity Framework does for its entities, that mapping is the check, also for a raw query.
 
-A structured layer handles the values in every query in the same way, so that each query does not have to get it right by itself. A value that is pasted into the SQL text becomes part of the query. When it comes from user input, that input can change what the query does, which is called SQL injection. Even a harmless value, such as a name with an apostrophe, can break the query.
+A structured layer handles the values in every query in the same way, so that each query does not have to get it right by itself. A value that is pasted into the query becomes part of it. When it comes from user input, that input can change what the query does, which is called injection, or SQL injection in SQL. Even a harmless value, such as a name with an apostrophe, can break the query.
 
 The examples are in C# with Entity Framework Core, and `ShopContext` is the project's `DbContext`. In the good version, Entity Framework writes the SQL and passes `city` as a parameter. In the bad version, a raw query does what Entity Framework can do well, and `city` becomes part of the SQL text, so a user who types `' OR '1'='1` as the city gets every customer.
 
@@ -61,7 +63,7 @@ public class DatabaseCustomerDirectory(ShopContext shop) : ICustomerDirectory
 
 ## Check what cannot be bound against allowed values
 
-Check a part of a query that cannot be bound, such as a sort column the user chose, against a fixed list of allowed values. This holds for every query: a raw query, and a query through a structured layer, such as an ORM that orders by a column named in text.
+Check a part of a query that cannot be bound, such as a sort column the user chose, against a fixed list of allowed values. This holds for every query, in any query language: a raw query, and a query through a structured layer, such as an ORM that orders by a column named in text.
 
 A database takes only values as bound parameters. The name of a column or a sort direction is part of the query itself, so it cannot be bound. In a raw query, text the user chose then becomes part of the SQL, which opens it to SQL injection. The same holds in a layer that takes SQL text, such as PDO. In an ORM that orders by a column named in text, it can still name any column, even one the user is not meant to see, and a name that does not exist fails only when the query runs. A fixed list lets only the parts you chose into the query.
 
