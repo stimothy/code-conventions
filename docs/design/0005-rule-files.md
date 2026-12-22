@@ -3,7 +3,7 @@ id: "0005"
 title: Rule files
 description: "How the conventions become Claude Code rule files in a committed seed/: the scope list and where each convention loads, the generator and its check, and what keeps the seed current."
 createdAt: 2026-12-21T22:41:14Z
-updatedAt: 2026-12-22T18:02:57Z
+updatedAt: 2026-12-22T18:06:28Z
 ---
 
 # Rule files
@@ -63,6 +63,7 @@ Each convention loads in one of three ways, decided rule by rule and not by its 
 | The pointer rule, `overview.md` | Always | |
 | `general/data-objects.md` | For source files | `source-files` |
 | `general/docblocks.md` | For source files | `source-files` |
+| `general/error-handling.md` | For source files | `source-files` |
 | `general/file-layout.md` | For source files | `source-files` |
 | `general/types.md` | For source files | `source-files` |
 | `general/test-structure.md` | For source files | `source-files` |
