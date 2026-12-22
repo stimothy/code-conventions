@@ -56,9 +56,9 @@ archive = new ReportArchive()
 
 Draw clear import boundaries between the parts of a project, and have every module and import respect them. A boundary hides something, offers one deliberate way in, and lets imports go at most one way.
 
-Boundaries apply to topics, such as `billing` and `shipping`, to the layers inside a topic, and to the frontend and the backend. [Directories](directories.md#organize-directories-by-major-topic) says how to organize by topic. The sections below give the rules for each.
+Boundaries apply to topics, such as `billing` and `shipping`, to the layers inside a topic, and to the frontend and the backend. [Directories](directories.md#organize-directories-by-major-topic) says how to organize by topic. The two rules between topics, a public way in and no circles, hold between the topics at the first level that is organized by topic, and not between the subtopics of one topic. The layer rules hold at every level. A topic that [a framework](frameworks.md#let-a-frameworks-structure-win) spreads over its folders by kind, such as `app/Models/Billing/` and `app/Http/Controllers/Billing/`, is one topic. The sections below give the rules for each.
 
-What is hidden behind a boundary can change without changing the code outside it. An import that crosses the boundary ties the two together.
+What is hidden behind a boundary can change without changing the code outside it. An import that crosses the boundary ties the two together. A topic is split into subtopics only because it grew too big, so the split draws no new boundary inside it.
 
 ## Reach each layer through the one above it
 
@@ -73,13 +73,15 @@ From the highest layer to the lowest:
 - **Repository layer:** the code that finds and saves domain objects, and hides how they are stored.
 - **Data layer:** the code that gives direct access to stored data, such as a database connection or the client of an ORM.
 
-[Domain objects](data-objects.md#use-typed-objects-not-associative-arrays) belong to none of these layers, and each of them may import them.
+[Domain objects and DTOs](data-objects.md#use-typed-objects-not-associative-arrays) belong to none of these layers, and each layer may import them. The rules between topics still hold for another topic's domain objects and DTOs. An ORM entity that is a typed object, as Data objects asks, is a domain object. Only the repository layer calls the ORM's client, which is the data layer: its context or session, a query that has not run, and in an active-record ORM the entity's own query and persistence methods.
 
 Start-up code that creates the parts and connects them is exempt from these layer rules, and so are tests.
 
 A change to how data is stored then stays behind the repositories, and no code can go around the business rules in a service. A lower layer that imports no higher one can be used and changed without it. Start-up code has to know every part to connect them, and a test has to reach the layer it tests.
 
-A database is outside your own code, so the repository interface is a [port](#focus-on-plug-and-play-ports), and the implementation that uses the database is its adapter. In the good version, `InvoiceRepository` is that port, an interface in the repository layer, and `database-invoice-repository.ts` holds its adapter. In the bad version, the controller goes around both the service and the repository.
+A database is outside your own code, so the repository interface is a [port](#focus-on-plug-and-play-ports), and the implementation that uses the database is its adapter, in the repository layer. The port of any other outside service, such as a payment provider, sits in the layer that calls it, and any layer may own one. That service's adapter belongs to no layer: it imports its port, domain objects and DTOs and nothing else from the layers, and only start-up code and tests import the adapter itself. Code that uses the service then depends only on the port, and the program chooses the adapter in one place, its start-up code.
+
+In the good version, `InvoiceRepository` is the database's port, an interface in the repository layer, and `database-invoice-repository.ts` holds its adapter. In the bad version, the controller goes around both the service and the repository.
 
 Good, in TypeScript:
 
@@ -104,7 +106,7 @@ import { database } from "./database";
 
 ## Import a topic only through its public way in
 
-Import another topic only through what it deliberately exposes, never its internal files. Expose it by whatever means the language has. This asks for no interface or port per topic.
+Import another topic only through what it deliberately exposes, never its internal files. Where the language can hide a file or a symbol from another topic of the same project, or has a customary mark for internal ones, as Python's leading underscore is, use it. Where it has neither and one file can re-export what others declare, as in TypeScript and JavaScript, expose the topic's way in through one entry file at its root, and import only that file from other topics. This asks for no interface or port per topic.
 
 The internal files can then be changed, moved or removed without breaking other topics.
 
@@ -136,7 +138,7 @@ When the frontend and the backend are in the same project, the frontend never ca
 
 A template, or other screen code, that a controller or action renders on the server uses only the data that its controller or action hands it. It holds no query and no business rule. The controller or action that hands the data over is backend, and the [layer rules](#reach-each-layer-through-the-one-above-it) hold for it.
 
-Plain data types made for sharing are the only thing the two share, whether the data passes through the API or from a controller or action to its template. A shared type belongs to neither side, and never uses the database's own types, such as ORM entities. It is a [DTO](data-objects.md#use-typed-objects-not-associative-arrays): it has typed, named properties for the data that passes between them.
+Plain data types made for sharing are the only thing the two share, whether the data passes through the API or from a controller or action to its template. A shared type belongs to neither side, and never uses the database's own types, such as ORM entities. It is a [DTO](data-objects.md#use-typed-objects-not-associative-arrays): it has typed, named properties for the data that passes between them. An enum that a shared DTO uses is shared with it: define it with the shared types, not in backend code, and never use the database's own enum. Constants are not shared: a value that both sides need reaches the frontend through the API.
 
 The API and the shared types are then all the frontend sees of the backend, so the code behind them can change without breaking the frontend. Changing a table does not break a screen either, because the backend fills the shared type from whatever the table looks like. A template that takes only shared types and holds no query cannot load more data behind its controller's back, as an ORM entity can when a property is first read, and cannot go around the business rules in a service.
 

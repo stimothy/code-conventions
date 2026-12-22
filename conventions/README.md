@@ -59,7 +59,7 @@ Every topic has a row here, `general` first and then the other subjects in alpha
 
 | Subject | Kind | Topic | Description |
 | --- | --- | --- | --- |
-| `general` | General | [Architecture](general/architecture.md) | Focus on a plug-and-play architecture, with ports at the edges of your own code, so that what is plugged in can be replaced, and respect clear import boundaries between topics, between layers, and between the frontend and the backend, with templates rendered on the server taking only shared data types. |
+| `general` | General | [Architecture](general/architecture.md) | Focus on a plug-and-play architecture, with ports at the edges of your own code, so that what is plugged in can be replaced, and respect clear import boundaries between layers, between the topics at the first level organized by topic, each reached only through its way in, and between the frontend and the backend, with templates rendered on the server taking only shared data types. |
 | `general` | General | [Data objects](general/data-objects.md) | Represent domain objects and DTOs as typed objects with named properties, not as associative arrays or their equivalents, and check outside data as it becomes one. |
 | `general` | General | [Design principles](general/design-principles.md) | Focus on DRY and SOLID when coding, with what each principle means. |
 | `general` | General | [Directories](general/directories.md) | Organize directories by major topic, avoid grab bags, and split a topic that grows too big into subdirectories by its major subtopics. |

@@ -10,7 +10,7 @@ It is not a changelog or a history.
 This section lists work being done now.
 
 - The series that installs the conventions into a project as Claude Code rule files has merged, from [D0031](decisions/2026-12-21.md#d0031-install-the-conventions-as-rule-files) to the checks in CI of [D0041](decisions/2026-12-22.md#d0041-checks-for-the-generator-and-the-installer). The whole series is reviewed once more, and each confirmed finding is logged in the backlog.
-- The open points that the review of the conventions found, logged as [G0001](backlog/G0001-layers-and-boundaries-in-architecture.md) to [G0008](backlog/G0008-topics-with-no-convention.md), are being closed in the small changes of the study [S0002](study/S0002-close-the-open-points-of-the-conventions.md), after the decisions [D0042](decisions/2026-12-22.md#d0042-open-points-of-the-conventions-follow-the-chain-of-command) to [D0047](decisions/2026-12-22.md#d0047-reach-of-the-decided-answers). Fourteen changes have merged. Three more write the key decisions into the conventions, and three wait for the Commander.
+- The open points that the review of the conventions found, logged as G0001 to [G0008](backlog/G0008-topics-with-no-convention.md), are being closed in the small changes of the study [S0002](study/S0002-close-the-open-points-of-the-conventions.md), after the decisions [D0042](decisions/2026-12-22.md#d0042-open-points-of-the-conventions-follow-the-chain-of-command) to [D0047](decisions/2026-12-22.md#d0047-reach-of-the-decided-answers). Fifteen changes have merged. Two more write the key decisions into the conventions, and three wait for the Commander.
 
 ## Waiting on the Commander
 
