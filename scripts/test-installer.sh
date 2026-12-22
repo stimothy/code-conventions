@@ -1377,6 +1377,371 @@ check "26. a carriage return in a seed file of a subject left out stops the run"
 check "26. ... and names the file" out_has "the clone's seed/$f holds a carriage return"
 check "26. ... and writes nothing" test ! -e "$R/.claude"
 
+# 27. An update replaces a file whole, through a temporary file beside it, and
+# never writes through the file it replaces.
+C13=$TMP/clone-update
+make_clone "$C13"
+echo "A change in the newer version." >>"$C13/conventions/general/naming.md"
+regenerate "$C13"
+NAMING=$RULES/general/naming.md
+OLD_NAMING=$(src_of "$NAMING")
+NEW_NAMING=$(src_of "$NAMING" "$C13")
+# installed_project NAME: set R to a new project with this version installed
+# and committed, which the newer version in C13 updates.
+installed_project() {
+  R=$TMP/r27-$1
+  newrepo "$R"
+  run "$R" "$R"
+  commit_all "$R"
+}
+# shellcheck disable=SC2012 # ls is the portable way to read a mode
+mode_is() { [ "$(ls -ld -- "$1" | cut -c1-10)" = "$2" ]; }
+no_tmp_left() { [ -z "$(cd "$1/.claude" && find . -name '*.tmp')" ]; }
+naming_is_old() { cmp -s "$OLD_NAMING" "$1/$NAMING"; }
+record_unchanged() { git -C "$1" diff --quiet -- "$REC"; }
+# standin TOOL MATCH [partial]: put a stand-in for TOOL in $TMP/standin-TOOL,
+# which fails when an argument holds MATCH, after writing a partial file
+# there when asked to, and otherwise runs the real TOOL.
+# shellcheck disable=SC2016 # the stand-in's own variables
+standin() {
+  _real=$(command -v "$1") || return 1
+  mkdir -p "$TMP/standin-$1"
+  {
+    echo '#!/bin/sh'
+    echo 'for a in "$@"; do'
+    echo "  case \$a in *'$2'*)"
+    if [ -n "${3:-}" ]; then echo '    printf partial >"$a"'; fi
+    echo "    echo '$1: a stand-in failure' >&2; exit 1 ;;"
+    echo '  esac'
+    echo 'done'
+    echo "exec '$_real' \"\$@\""
+  } >"$TMP/standin-$1/$1"
+  chmod +x "$TMP/standin-$1/$1"
+}
+# run_standin TOOL DIR: run the newer version in DIR with the stand-in for
+# TOOL first on the PATH.
+run_standin() {
+  (cd "$2" && PATH="$TMP/standin-$1:$PATH" "$SH" "$C13/bin/code-conventions" "$2") </dev/null >"$OUT" 2>&1
+  RC=$?
+}
+
+installed_project hardlink
+ln "$R/$NAMING" "$TMP/hardlink.md"
+chmod 750 "$R/$NAMING"
+run_with "$C13/bin/code-conventions" "$R" "$R"
+check "27. an update: exits 0" rc_is 0
+check "27. ... the file holds the newer version" cmp -s "$NEW_NAMING" "$R/$NAMING"
+check "27. ... a hard link to it made outside the project keeps the old content" cmp -s "$OLD_NAMING" "$TMP/hardlink.md"
+check "27. ... the file keeps its permissions" mode_is "$R/$NAMING" -rwxr-x---
+check "27. ... and no temporary file is left" no_tmp_left "$R"
+check "27. ... and the record is saved" out_has "record   $REC"
+# The setuid and sticky bits are not carried, but the execute permissions
+# they stand beside are.
+for bits in 4750:-rwsr-x---:-rwxr-x--- 1755:-rwxr-xr-t:-rwxr-xr-x; do
+  installed_project "bits-${bits%%:*}"
+  want=${bits##*:}
+  if chmod "${bits%%:*}" "$R/$NAMING" 2>/dev/null && mode_is "$R/$NAMING" "$(echo "$bits" | cut -d: -f2)"; then
+    run_with "$C13/bin/code-conventions" "$R" "$R"
+    check "27. a file with mode ${bits%%:*}: exits 0" rc_is 0
+    check "27. ... and keeps its read, write and execute permissions" mode_is "$R/$NAMING" "$want"
+  else
+    echo "SKIP: 27. a file with mode ${bits%%:*} (this system does not let the test set it)"
+  fi
+done
+
+# A file that is not writable is refused, not replaced.
+if [ "$(id -u)" -eq 0 ]; then
+  echo "SKIP: 27. a file that is not writable (running as root, who can write it anyway)"
+else
+  installed_project readonly
+  chmod 444 "$R/$NAMING"
+  run_with "$C13/bin/code-conventions" "$R" "$R"
+  check "27. a file that is not writable: the run stops" rc_is 1
+  check "27. ... and says why" out_has "cannot write $NAMING: it is not writable"
+  check "27. ... and that the record was not saved" out_has "the install record $REC was not saved"
+  check "27. ... the file is not replaced" naming_is_old "$R"
+  check "27. ... and keeps its permissions" mode_is "$R/$NAMING" -r--r--r--
+  check "27. ... no temporary file is left" no_tmp_left "$R"
+  check "27. ... and the record is unchanged" record_unchanged "$R"
+  chmod 644 "$R/$NAMING"
+fi
+
+# Each step of the write that fails stops the run, leaves the file whole and
+# removes the temporary file.
+# write_fails LABEL TOOL MATCH TEXT [partial]: the newer version, with TOOL
+# failing on MATCH, stops with TEXT and leaves the file as it was.
+write_fails() {
+  installed_project "$2"
+  standin "$2" "$3" "${5:-}"
+  run_standin "$2" "$R"
+  check "27. $1: the run stops" rc_is 1
+  check "27. ... and says why" out_has "cannot write $NAMING: $4"
+  check "27. ... and that the record was not saved" out_has "the install record $REC was not saved"
+  check "27. ... the file is left whole, as it was" naming_is_old "$R"
+  check "27. ... no temporary file is left" no_tmp_left "$R"
+  check "27. ... and the record is unchanged" record_unchanged "$R"
+}
+write_fails "a copy that fails half way" cp "$NAMING.tmp" "the copy failed" partial
+check "27. ... (the stand-in cp wrote part of the copy and failed)" out_has "cp: a stand-in failure"
+write_fails "a chmod that fails" chmod "$NAMING.tmp" "cannot give the new copy the file's permissions"
+write_fails "a move that fails" mv "$NAMING.tmp" "cannot move $NAMING.tmp over it"
+write_fails "a folder that cannot be made" mkdir "$RULES/general" "cannot create its folder"
+write_fails "permissions that cannot be read" ls "$NAMING" "cannot read its permissions"
+installed_project ls-odd
+mkdir -p "$TMP/standin-ls-odd"
+printf '#!/bin/sh\necho "?????????? 1 someone"\n' >"$TMP/standin-ls-odd/ls"
+chmod +x "$TMP/standin-ls-odd/ls"
+run_standin ls-odd "$R"
+check "27. permissions that ls does not show plainly: the run stops" rc_is 1
+check "27. ... and says why" out_has "cannot write $NAMING: cannot read its permissions"
+check "27. ... and the file is left as it was" naming_is_old "$R"
+if [ "$(id -u)" -ne 0 ]; then
+  installed_project nofolder
+  chmod 555 "$R/$RULES/general"
+  run_with "$C13/bin/code-conventions" "$R" "$R"
+  chmod 755 "$R/$RULES/general"
+  check "27. a folder the temporary file cannot be made in: the run stops" rc_is 1
+  check "27. ... and says why" out_has "cannot write $NAMING: cannot create $NAMING.tmp"
+  check "27. ... and that the record was not saved" out_has "the install record $REC was not saved"
+  check "27. ... and the file is left as it was" naming_is_old "$R"
+fi
+
+# A file the record owns at a temporary path is never removed to make way.
+for how in file link; do
+  installed_project "owned-tmp-$how"
+  echo "A file of the project." >"$TMP/owned-tmp.md"
+  if [ "$how" = file ]; then
+    cp "$TMP/owned-tmp.md" "$R/$NAMING.tmp"
+  else
+    ln -s ../../../../no-such-file.md "$R/$NAMING.tmp"
+  fi
+  echo "owned $(git -C "$R" hash-object --no-filters "$TMP/owned-tmp.md") $NAMING.tmp" >>"$R/$REC"
+  commit_all "$R"
+  before=$(tree_sum "$R")
+  run_with "$C13/bin/code-conventions" "$R" "$R"
+  check "27. a record owning the temporary path of a file to update, a $how there: the run stops" rc_is 1
+  check "27. ... and says why" out_has "refusing to touch $NAMING.tmp: it already exists"
+  check "27. ... and nothing is written or deleted" test "$(tree_sum "$R")" = "$before"
+done
+
+# A clone that ships a file with the temporary suffix is refused.
+echo "A rule." >"$C4/seed/rules/code-conventions/general/naming.md.tmp"
+R=$TMP/r27-seed
+newrepo "$R"
+run_with "$C4/bin/code-conventions" "$R" "$R"
+check "27. a clone whose seed holds a name ending in .tmp is refused" rc_is 1
+check "27. ... and says why" out_has "seed/rules/code-conventions/general/naming.md.tmp ends in .tmp"
+check "27. ... and nothing is written" test ! -e "$R/.claude"
+rm "$C4/seed/rules/code-conventions/general/naming.md.tmp"
+echo "A rule." >"$C4/seed/rules/code-conventions/general/naming.md.TMP"
+run_with "$C4/bin/code-conventions" "$R" "$R"
+check "27. a clone whose seed holds a name ending in .TMP is refused too" rc_is 1
+check "27. ... and says why" out_has "seed/rules/code-conventions/general/naming.md.TMP ends in .tmp, in some letter case"
+check "27. ... and nothing is written" test ! -e "$R/.claude"
+rm "$C4/seed/rules/code-conventions/general/naming.md.TMP"
+
+# 28. A project that git refuses, such as one another user owns, is refused
+# with git's own reason.
+R=$TMP/r28
+newrepo "$R"
+(cd "$R" && GIT_TEST_ASSUME_DIFFERENT_OWNER=1 "$SH" "$INSTALLER" "$R") </dev/null >"$OUT" 2>&1
+RC=$?
+check "28. a repository git refuses for its owner: the run stops" rc_is 1
+check "28. ... with git's reason" out_has "dubious ownership"
+check "28. ... and says that git refuses it" out_has "git refuses to work in $R, for the reason above, and code-conventions installs only into the top level of a git work tree"
+check "28. ... and not that it is no git work tree" out_lacks "is not in a git work tree"
+check "28. ... and nothing is written" test ! -e "$R/.claude"
+git -c init.defaultBranch=main init -q --bare "$TMP/r28-bare.git"
+run "$TMP" "$TMP/r28-bare.git"
+check "28. a bare repository: the run stops" rc_is 1
+check "28. ... with git's reason" out_has "must be run in a work tree"
+check "28. ... and a message that holds for it" out_has "and code-conventions installs only into the top level of a git work tree"
+
+# 29. The report advises a terminal only for a file the installer would ask
+# about.
+R=$TMP/r29a
+newrepo "$R"
+mkdir -p "$R/$RULES/general"
+ln -s ../../../../elsewhere.md "$R/$NAMING"
+run "$R" "$R"
+check "29. a kept link only: exits 0" rc_is 0
+check "29. ... the report says to remove or replace it by hand" out_has "remove or replace each by hand"
+check "29. ... and names it" out_has "  $NAMING (this version: $OLD_NAMING)"
+check "29. ... and does not advise a terminal" out_lacks "in a terminal to be asked"
+R=$TMP/r29d
+newrepo "$R"
+mkdir -p "$R/$RULES/general"
+echo "A file of the project." >"$R/elsewhere.md"
+ln -s ../../../../elsewhere.md "$R/$NAMING"
+run "$R" "$R"
+check "29. a kept link to an existing file only: the report says to remove or replace it by hand" out_has "remove or replace each by hand"
+check "29. ... and does not advise a terminal" out_lacks "in a terminal to be asked"
+check "29. ... and the file it leads to is untouched" grep -q '^A file of the project.$' "$R/elsewhere.md"
+R=$TMP/r29c
+newrepo "$R"
+mkdir -p "$R/$RULES/general"
+mkfifo "$R/$NAMING"
+run "$R" "$R"
+check "29. a kept FIFO only: the report says to remove or replace it by hand" out_has "remove or replace each by hand"
+check "29. ... and does not advise a terminal" out_lacks "in a terminal to be asked"
+R=$TMP/r29b
+newrepo "$R"
+mkdir -p "$R/$RULES/general"
+ln -s ../../../../elsewhere.md "$R/$NAMING"
+echo "The project's own." >"$R/$RULES/general/types.md"
+run "$R" "$R"
+check "29. a kept link and a kept file: the report advises a terminal for the file" out_has "in a terminal to be asked"
+check "29. ... and says to remove or replace the link by hand" out_has "remove or replace each by hand"
+check "29. ... each under its own advice" test "$(grep -c "^  $RULES/general/" "$OUT")" -eq 2
+
+# 30. Temporary files that an interrupted run left are reported, and removed
+# by a run that is not a dry run.
+R=$TMP/r30a
+newrepo "$R"
+run "$R" "$R"
+commit_all "$R"
+echo "Part of a record." >"$R/$REC.tmp"
+echo "Part of a rule." >"$R/$NAMING.tmp"
+echo "Not a temporary file of the installer's." >"$R/$RULES/general/gone.md.tmp"
+before=$(tree_sum "$R")
+run "$R" --dry-run "$R"
+check "30. --dry-run with leftover temporary files: exits 0" rc_is 0
+check "30. ... reports the temporary record" out_has "remove   $REC.tmp (left over from an interrupted run)"
+check "30. ... and the temporary file of a rule" out_has "remove   $NAMING.tmp (left over from an interrupted run)"
+check "30. ... not as a file the installer never wrote" out_lacks "leave    $NAMING.tmp"
+check "30. ... but the .tmp file of a path not shipped is left and reported" out_has "leave    $RULES/general/gone.md.tmp"
+check "30. ... does not say there is nothing to do" out_lacks "nothing to do"
+check "30. ... and changes nothing" test "$(tree_sum "$R")" = "$before"
+run "$R" "$R"
+check "30. a run with leftover temporary files: exits 0" rc_is 0
+check "30. ... removes them" test ! -e "$R/$REC.tmp" -a ! -e "$R/$NAMING.tmp"
+check "30. ... says that it removed them" out_has "Done. Only the temporary files of an interrupted run were removed."
+check "30. ... and does not say that nothing changed" out_lacks "Nothing changed"
+check "30. ... and leaves the .tmp file of a path not shipped" test -f "$R/$RULES/general/gone.md.tmp"
+rm "$R/$RULES/general/gone.md.tmp"
+check "30. ... and leaves the installed files as they were" is_clean "$R"
+echo "Part of a record." >"$R/$REC.tmp"
+commit_all "$R"
+run "$R" "$R"
+check "30. a leftover that git tracks: it is removed" test ! -e "$R/$REC.tmp"
+check "30. ... and the run says to commit the removal" out_has "changes with git status, and commit the removal of any that git tracked."
+commit_all "$R"
+echo "Part of a rule." >"$R/$RULES/general/types.md.tmp"
+rm "$R/$RULES/general/types.md"
+run "$R" "$R"
+check "30. a leftover of a file to write: exits 0" rc_is 0
+check "30. ... it is removed" test ! -e "$R/$RULES/general/types.md.tmp"
+check "30. ... before the file is written through a new one" cmp -s "$(src_of "$RULES/general/types.md")" "$R/$RULES/general/types.md"
+check "30. ... and the run says to review the changes" out_has "Done. Review the changes"
+R=$TMP/r30b
+newrepo "$R"
+run "$R" --without databases "$R"
+commit_all "$R"
+mkdir "$R/$RULES/databases"
+echo "Part of a rule." >"$R/$RULES/databases/queries.md.tmp"
+run "$R" "$R"
+check "30. the leftover of a file of a subject left out is removed" test ! -e "$R/$RULES/databases/queries.md.tmp"
+check "30. ... and reported" out_has "remove   $RULES/databases/queries.md.tmp (left over from an interrupted run)"
+# A leftover that is a link, or not a regular file, stops the run.
+for how in link dangling-link folder; do
+  R=$TMP/r30-$how
+  newrepo "$R"
+  run "$R" "$R"
+  commit_all "$R"
+  echo "Outside." >"$TMP/outside-$how.md"
+  case $how in
+    link) ln -s "$TMP/outside-$how.md" "$R/$NAMING.tmp" ;;
+    dangling-link) ln -s "$TMP/no-such-file.md" "$R/$NAMING.tmp" ;;
+    folder) mkdir "$R/$NAMING.tmp" ;;
+  esac
+  case $how in
+    link) what="a link"; why="it is a symbolic link" ;;
+    dangling-link) what="a link that leads nowhere"; why="it is a symbolic link" ;;
+    folder) what="a folder"; why="it is not a regular file" ;;
+  esac
+  rm "$R/$RULES/general/types.md"
+  before=$(tree_sum "$R")
+  run "$R" --dry-run "$R"
+  check "30. a leftover temporary file that is $what stops a dry run" rc_is 1
+  run "$R" "$R"
+  check "30. ... and a run" rc_is 1
+  check "30. ... and says why" out_has "refusing to touch $NAMING.tmp: $why"
+  check "30. ... and nothing is written or deleted" test "$(tree_sum "$R")" = "$before"
+  check "30. ... and nothing outside is touched" grep -q '^Outside.$' "$TMP/outside-$how.md"
+done
+if [ "$(id -u)" -ne 0 ]; then
+  R=$TMP/r30c
+  newrepo "$R"
+  run "$R" "$R"
+  commit_all "$R"
+  echo "Part of a record." >"$R/$REC.tmp"
+  chmod 555 "$R/.claude/code-conventions"
+  run "$R" "$R"
+  chmod 755 "$R/.claude/code-conventions"
+  check "30. a leftover that cannot be removed: the run stops" rc_is 1
+  check "30. ... and says why" out_has "cannot remove $REC.tmp, which an interrupted run left"
+  check "30. ... and that the record was not saved" out_has "the install record $REC was not saved"
+  R=$TMP/r30d
+  newrepo "$R"
+  run "$R" "$R"
+  commit_all "$R"
+  echo "Part of a rule." >"$R/$NAMING.tmp"
+  chmod 311 "$R/$RULES/general"
+  run "$R" "$R"
+  chmod 755 "$R/$RULES/general"
+  check "30. a leftover in a folder that cannot be listed: the run stops" rc_is 1
+  check "30. ... and says why" out_has "cannot list $RULES/general"
+  check "30. ... and nothing is deleted" test -f "$R/$NAMING.tmp"
+fi
+
+# 31. On a file system that ignores letter case, a file whose name differs
+# from a temporary path only by case is never taken for a leftover: the run
+# stops before anything is written or deleted.
+mkdir "$TMP/case-probe"
+: >"$TMP/case-probe/x"
+if [ -e "$TMP/case-probe/X" ]; then
+  for f in "$RULES/general/NAMING.md.tmp" .claude/code-conventions/INSTALLED.txt.tmp; do
+    R=$TMP/r31-$(basename "$f")
+    newrepo "$R"
+    run "$R" "$R"
+    commit_all "$R"
+    echo "The project's own." >"$R/$f"
+    lower=$(dirname "$f")/$(basename "$f" | tr '[:upper:]' '[:lower:]')
+    rm "$R/$RULES/general/types.md"
+    before=$(tree_sum "$R")
+    for how in --dry-run --without; do
+      case $how in
+        --without) run "$R" --without databases "$R" ;;
+        *) run "$R" "$how" "$R" ;;
+      esac
+      check "31. $f beside where $lower goes ($how): the run stops" rc_is 1
+      check "31. ... and names the file and what to do" out_has "refusing to install: $f differs only by letter case from $lower"
+      check "31. ... and says to move or rename it" out_has "Move or rename $f"
+      check "31. ... the file survives" grep -q "^The project's own.\$" "$R/$f"
+      check "31. ... and nothing else is written or deleted" test "$(tree_sum "$R")" = "$before"
+    done
+  done
+  # A name that starts with the temporary name and holds a newline cannot
+  # pass for an entry of exactly the temporary name.
+  for f in "$RULES/general/NAMING.md.tmp" .claude/code-conventions/INSTALLED.txt.tmp; do
+    R=$TMP/r31-forged-$(basename "$f")
+    newrepo "$R"
+    run "$R" "$R"
+    commit_all "$R"
+    echo "The project's own." >"$R/$f"
+    lower=$(dirname "$f")/$(basename "$f" | tr '[:upper:]' '[:lower:]')
+    echo "Another of the project's own." >"$R/$lower${nl}x"
+    before=$(tree_sum "$R")
+    run "$R" "$R"
+    check "31. $f beside a name that is $lower, a newline and x: the run stops" rc_is 1
+    check "31. ... and names the file" out_has "refusing to install: $f differs only by letter case from $lower"
+    check "31. ... the file survives" grep -q "^The project's own.\$" "$R/$f"
+    check "31. ... and nothing else is written or deleted" test "$(tree_sum "$R")" = "$before"
+  done
+else
+  echo "SKIP: 31. names that differ only by case (this file system tells case apart)"
+fi
+
 echo
 echo "$PASSED passed, $FAILED failed (installer run with $SH)."
 [ "$FAILED" -eq 0 ]
