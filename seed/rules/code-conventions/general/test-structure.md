@@ -15,11 +15,11 @@ Write each test in the arrange, act, assert (AAA) format, with its three parts i
 2. **Act:** run the behavior being tested.
 3. **Assert:** check that the result is what it should be.
 
-Separate the parts with a blank line, and do not mark them with comments.
+Separate the parts with a blank line, and do not mark them with comments. A blank line may also appear inside a part.
 
 Only in a test that expects an error may act and assert be one step. Arrange is still separated from it by a blank line.
 
-When every test has the same shape, a reader sees at once what it starts from, what it does and what it expects. That also makes it easier to tell what went wrong when it fails. Blank lines are enough to show the parts, and comments would only repeat the same three words in every test. For an expected error, most test tools run the behavior inside the check, so that they can catch the error.
+When every test has the same shape, a reader sees at once what it starts from, what it does and what it expects. That also makes it easier to tell what went wrong when it fails. Blank lines between the parts show them, and comments would only repeat the same three words in every test. For an expected error, most test tools run the behavior inside the check, so that they can catch the error.
 
 The examples use the `test` and `expect` functions of the test runner [Jest](https://jestjs.io/). In the bad version, the test asserts before it acts, goes back to arranging after that, and does not separate its parts.
 
