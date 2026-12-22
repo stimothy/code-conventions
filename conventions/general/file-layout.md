@@ -6,7 +6,9 @@ The order of what is inside a source file.
 
 Order the imports of a file alphabetically, sorted by module path. Where the convention of the language puts imports into groups, keep its groups and order the imports alphabetically by module path inside each one.
 
-In an alphabetical list, a reader can find an import or see that it is missing at a glance, and nobody has to decide where a new one goes. Keeping the groups of the language lets its usual formatters do the ordering.
+Set up the project's formatter, and any linter rule that orders imports, to sort and group imports this way. Where the tool the project picked cannot be set up that way, the tool's order wins, and this convention holds in what the tool leaves open.
+
+In an alphabetical list, a reader can find an import or see that it is missing at a glance, and nobody has to decide where a new one goes. Keeping the groups of the language lets its usual formatters do the ordering. A tool set up this way sorts or checks the order on every run, so nobody has to watch over it by hand. A tool that cannot be set up would undo or flag any other order every time it runs, so its order wins.
 
 Good, in TypeScript:
 
