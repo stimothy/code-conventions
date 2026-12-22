@@ -11,4 +11,4 @@ A study sets out a request, what exists today, the approach, the split into smal
 
 | ID | Title | Description | Created At | Updated At |
 | --- | --- | --- | --- | --- |
-| [S0002](S0002-close-the-open-points-of-the-conventions.md) | Close the open points of the conventions | How the 27 open points that a review of the conventions found are answered and written into the conventions: the answers already given, suggested answers to twelve key decisions, drafts for the Commander to edit, the release label of each point, and the split into small changes. | 2026-12-22T06:27:18Z | 2026-12-22T07:39:22Z |
+| [S0002](S0002-close-the-open-points-of-the-conventions.md) | Close the open points of the conventions | How the 27 open points that a review of the conventions found are answered and written into the conventions: the answers already given, the twelve key decisions as settled, drafts for the Commander to edit, the release label of each point, and the split into small changes. | 2026-12-22T06:27:18Z | 2026-12-22T08:01:01Z |
