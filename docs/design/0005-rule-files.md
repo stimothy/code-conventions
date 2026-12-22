@@ -113,7 +113,9 @@ Where the check cannot tell code from text, it reads the text as text, so that n
 
 - A code span runs from a run of backticks to the next run of the same length on the same line. A backtick after a backslash opens none, and a run with no closing run on its line stays text.
 - A fence opens on a line indented at most three spaces, so a fence indented more deeply, such as one in a nested list item, is read as text, and a link in it is checked. Write such an example in a code span or less deeply indented. A backtick fence whose info string holds a backtick is not a fence.
-- A fence ends at its closing line, which may be indented up to three spaces more than its opening line, or at the first line indented less than its opening line, which ends the list item it is in. A link into another subject fails because a project that leaves that subject out would get a broken link. `general` cannot be left out, so a link into it is always safe. The check looks at the file a link leads to, not at the heading it names.
+- A fence ends at its closing line, which may be indented up to three spaces more than its opening line, or at the first line indented less than its opening line, which ends the list item it is in.
+
+A link into another subject fails because a project that leaves that subject out would get a broken link. `general` cannot be left out, so a link into it is always safe. The check looks at the file a link leads to, not at the heading it names.
 
 ### Line endings
 

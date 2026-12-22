@@ -16,7 +16,6 @@ An item's priority reflects how important it is and how much it affects the proj
 
 | ID | Area | Defect | Priority | Found By | Created At |
 | --- | --- | --- | --- | --- | --- |
-| [B0001](backlog/B0001-nested-code-fence-not-seen-by-the-link-check.md) | Installer | The link check of the generator may not see a code fence that is indented more than three spaces inside a list item, and would then check the links inside the code. It is not tested. | C4 | Proofmaster | 2026-12-21T23:46:43Z |
 
 ## Gaps
 

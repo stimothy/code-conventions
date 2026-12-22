@@ -15,8 +15,8 @@ A person who runs `scripts/build-seed.sh` on Linux, and any CI job that the Comm
 
 ## Details
 
-The Forgemaster and the three reviews ran the generator and its 80 test cases on macOS only, under `sh`, which is bash in POSIX mode there, and under `dash`. The script is written for POSIX `sh` and standard tools, and `shellcheck` reports nothing, but no reviewer could run it with `mawk`, `gawk` or BusyBox, or with GNU `find`, because none is installed on the machine. One fault this could hide is an `awk` that rejects one of the programs: the generator now stops with an error in that case, which was shown with a fake `awk`, not with a real one.
+The Forgemaster and the three reviews ran the generator and its test cases on macOS only, under `sh`, which is bash in POSIX mode there, and under `dash`. The script is written for POSIX `sh` and standard tools, and `shellcheck` reports nothing, but no reviewer could run it with `mawk`, `gawk` or BusyBox, or with GNU `find`, because none is installed on the machine. One fault this could hide is an `awk` that rejects one of the programs: the generator now stops with an error in that case, which was shown with a fake `awk`, not with a real one.
 
 ## Proposed fix
 
-Run `sh scripts/test-build-seed.sh` on a Linux machine, under `dash` and with at least `mawk` and `gawk`. A CI job on a GitHub runner would do it on every pull request, which is the Commander's to decide under Q0005.
+Run `sh scripts/test-build-seed.sh` on a Linux machine with at least `mawk` and `gawk`, and run it again with `BUILD_SEED_TEST_SHELL=dash dash scripts/test-build-seed.sh`, which also runs the generator under `dash`. A CI job on a GitHub runner would do it on every pull request, which is the Commander's to decide under Q0005.
