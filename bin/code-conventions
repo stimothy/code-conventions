@@ -1231,10 +1231,11 @@ put_file() {
   # file, such as a FIFO or /dev/null, or a link to one, without writing to
   # it, so the check right after the creation refuses those. check_plan has
   # proven the path missing or removed, so any of these appeared during the
-  # run.
+  # run. The file is marked in PUT_TMP as this run's own only after that
+  # check, so that a refusal leaves what the run opened but did not make.
   (set -C && : >"$_tmp") || write_failed "cannot write $2: cannot create $2$TMP_SUFFIX"
-  PUT_TMP=$_tmp
   check_dest "$2$TMP_SUFFIX"
+  PUT_TMP=$_tmp
   cp -- "$1" "$_tmp" || write_failed "cannot write $2: the copy failed"
   if [ -n "$_mode" ]; then
     chmod -- "$_mode" "$_tmp" || write_failed "cannot write $2: cannot give the new copy the file's permissions"

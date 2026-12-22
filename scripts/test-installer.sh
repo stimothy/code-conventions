@@ -180,6 +180,18 @@ others_installed() {
 }
 
 recorded_hash() { sed -n "s|^owned \([0-9a-f]*\) $2\$|\1|p" "$1/$REC"; }
+# recorded_all DIR PATH...: every PATH has an owned line in DIR's record.
+recorded_all() {
+  _d=$1
+  shift
+  for _p in "$@"; do
+    grep -q " $_p\$" "$_d/$REC" || return 1
+  done
+}
+# owned_in_order RECORD: the owned lines of RECORD are in order of path.
+owned_in_order() { grep '^owned ' "$1" | sort -c -k 3; }
+# out_lacks_line -e PATTERN...: no line of the output matches a PATTERN.
+out_lacks_line() { ! grep "$@" "$OUT"; }
 not_recorded() { ! grep -q " $2\$" "$1/$REC"; }
 # tree_sum DIR: print a checksum of every file and link in DIR outside .git.
 # find hands each name to the checksum itself, so a name that holds a newline
@@ -271,7 +283,7 @@ check "3. ... and reported" out_has "keep     $RULES/web-apps/theming.md (no lon
 check "3. ... and not also as a file the installer never wrote" out_lacks "leave    $RULES/web-apps/theming.md"
 check "3. ... and the report says it is still recorded" out_has "Kept, though code-conventions no longer installs them, because they were edited"
 check "3. ... and it stays in the record" grep -q "^owned [0-9a-f]* $RULES/web-apps/theming.md\$" "$R2/$REC"
-check "3. ... and the record's owned lines stay in order of path" sh -c "grep '^owned ' '$R2/$REC' | sort -c -k 3"
+check "3. ... and the record's owned lines stay in order of path" owned_in_order "$R2/$REC"
 check "3. ... and its folder stays" test -d "$R2/$RULES/web-apps"
 
 # 4. An edited installed file is kept and reported, now and on the next run.
@@ -846,7 +858,7 @@ check "12. ... the link is kept and reported" out_has "keep     $RULES/old.md (n
 check "12. ... the link stays" test -L "$R/$RULES/old.md"
 check "12. ... the report says why" out_has "code-conventions never deletes one"
 check "12. ... and the record keeps its line" grep -q "^owned [0-9a-f]* $RULES/old.md\$" "$R/$REC"
-check "12. ... in order of path, among the shipped files" sh -c "grep '^owned ' '$R/$REC' | sort -c -k 3"
+check "12. ... in order of path, among the shipped files" owned_in_order "$R/$REC"
 check "12. ... and the file it leads to stays" grep -q '^A file of the project.$' "$R/keep.md"
 
 # A link at a rule file's own path.
@@ -1290,7 +1302,7 @@ check "26. ... and reported" out_has "keep     $RULES/web-apps/theming.md (its s
 check "26. ... an untracked file of it is kept" cmp -s "$CLONE/seed/rules/code-conventions/web-apps/testing.md" "$R/$RULES/web-apps/testing.md"
 check "26. ... and reported" out_has "keep     $RULES/web-apps/testing.md (its subject web-apps is left out; kept because git does not track it"
 check "26. ... the report says code-conventions no longer installs them" out_has "Kept, though code-conventions no longer installs them, because they were edited"
-check "26. ... both stay in the record" sh -c "grep -q ' $RULES/web-apps/theming.md\$' '$R/$REC' && grep -q ' $RULES/web-apps/testing.md\$' '$R/$REC'"
+check "26. ... both stay in the record" recorded_all "$R" "$RULES/web-apps/theming.md" "$RULES/web-apps/testing.md"
 check "26. ... which leaves the subject out" grep -q '^without web-apps$' "$R/$REC"
 check "26. ... and the other subjects stay installed" others_installed "$R" web-apps
 cp "$CLONE/seed/rules/code-conventions/web-apps/components.md" "$R/$RULES/web-apps/components.md"
@@ -1367,7 +1379,7 @@ check "26. ... announces it" out_has "new      subject web, installed by default
 check "26. ... names its rule that loads always" out_has "             web/always.md loads always"
 check "26. ... prints the globs of the other" out_has "             web/scoped.md loads for **/*.zz **/zz/**"
 check "26. ... reads only the front matter" out_lacks "not-a-glob"
-check "26. ... and lists only the new subject's rules" sh -c "! grep -e '^             general/' -e '^             databases/' -e '^             overview.md' -e '^             web-apps/' '$OUT'"
+check "26. ... and lists only the new subject's rules" out_lacks_line -e "^             general/" -e "^             databases/" -e "^             overview.md" -e "^             web-apps/"
 check "26. ... announces no subject already installed" out_lacks "new      subject databases"
 check "26. ... nor general" out_lacks "new      subject general"
 check "26. ... nor a subject left out" out_lacks "new      subject web-apps"
@@ -1386,7 +1398,7 @@ before=$(tree_sum "$R")
 run_with "$C11/bin/code-conventions" "$R" --dry-run "$R"
 check "26. --dry-run with web-apps installed: a new subject web is still announced" out_has "new      subject web, installed by default"
 check "26. ... with its own rules" out_has "             web/always.md loads always"
-check "26. ... and no rule of web-apps" sh -c "! grep '^             web-apps/' '$OUT'"
+check "26. ... and no rule of web-apps" out_lacks_line -e "^             web-apps/"
 check "26. ... and web-apps is not announced" out_lacks "new      subject web-apps"
 check "26. ... and changes nothing" test "$(tree_sum "$R")" = "$before"
 run_with "$C11/bin/code-conventions" "$R" --without web "$R"
@@ -1624,29 +1636,49 @@ record_fails() {
 record_fails "a move of the temporary record that fails" mv "$REC.tmp"
 record_fails "a folder of the record that cannot be made" mkdir .claude/code-conventions
 
-# standin_after TOOL MATCH COMMAND: put a stand-in for TOOL in
-# $TMP/standin-TOOL, which runs the real TOOL, then runs COMMAND when an
-# argument holds MATCH, and exits with the real TOOL's status. It changes the
-# project part way through a run.
+# standin_after TOOL MATCH COMMAND ARG...: put a stand-in for TOOL in
+# $TMP/standin-TOOL, which runs the real TOOL, then runs COMMAND with its two
+# or three ARGs when an argument holds MATCH, and exits with the real TOOL's
+# status. It changes the project part way through a run. The stand-in's code
+# is fixed, and the tool, MATCH, COMMAND and the ARGs reach it through the
+# environment, so that no path is ever written into shell code, where a
+# quote in TMPDIR would break it.
 # shellcheck disable=SC2016 # the stand-in's own variables
 standin_after() {
-  _real=$(command -v "$1") || return 1
-  mkdir -p "$TMP/standin-$1"
+  CC_AFTER_REAL=$(command -v "$1") || return 1
+  CC_AFTER_MATCH=$2
+  CC_AFTER_CMD=$(command -v "$3") || return 1
+  shift 3
+  CC_AFTER_N=$#
+  CC_AFTER_1=$1
+  CC_AFTER_2=$2
+  CC_AFTER_3=${3-}
+  export CC_AFTER_REAL CC_AFTER_MATCH CC_AFTER_CMD CC_AFTER_N CC_AFTER_1 CC_AFTER_2 CC_AFTER_3
+  mkdir -p "$TMP/standin-${CC_AFTER_REAL##*/}"
   {
     echo '#!/bin/sh'
-    echo "'$_real' \"\$@\""
+    echo '"$CC_AFTER_REAL" "$@"'
     echo 'rc=$?'
     echo 'for a in "$@"; do'
-    echo "  case \$a in *'$2'*) $3 ;; esac"
+    echo '  case $a in'
+    echo '    *"$CC_AFTER_MATCH"*)'
+    echo '      if [ "$CC_AFTER_N" = 3 ]; then'
+    echo '        "$CC_AFTER_CMD" "$CC_AFTER_1" "$CC_AFTER_2" "$CC_AFTER_3"'
+    echo '      else'
+    echo '        "$CC_AFTER_CMD" "$CC_AFTER_1" "$CC_AFTER_2"'
+    echo '      fi'
+    echo '      ;;'
+    echo '  esac'
     echo 'done'
     echo 'exit $rc'
-  } >"$TMP/standin-$1/$1"
-  chmod +x "$TMP/standin-$1/$1"
+  } >"$TMP/standin-${CC_AFTER_REAL##*/}/${CC_AFTER_REAL##*/}"
+  chmod +x "$TMP/standin-${CC_AFTER_REAL##*/}/${CC_AFTER_REAL##*/}"
 }
+echo "Mine." >"$TMP/mine.txt"
 # A file that appears at the temporary record's path during the run is
 # neither written into nor removed.
 installed_project appears-file
-standin_after mv "$NAMING.tmp" "echo Mine. >'$R/$REC.tmp'"
+standin_after mv "$NAMING.tmp" cp "$TMP/mine.txt" "$R/$REC.tmp"
 run_standin mv "$R"
 check "27. a file that appears at the temporary record's path during the run: the run stops" rc_is 1
 check "27. ... and says that the record was not saved" out_has "the install record $REC was not saved"
@@ -1656,13 +1688,24 @@ check "27. ... and the record is unchanged" record_unchanged "$R"
 # left as it is.
 installed_project appears-link
 echo "Outside." >"$TMP/outside-record.txt"
-standin_after mv "$NAMING.tmp" "ln -s '$TMP/outside-record.txt' '$R/$REC.tmp'"
+standin_after mv "$NAMING.tmp" ln -s "$TMP/outside-record.txt" "$R/$REC.tmp"
 run_standin mv "$R"
 check "27. a link that appears at the temporary record's path during the run: the run stops" rc_is 1
 check "27. ... and says why" out_has "refusing to touch $REC.tmp: it is a symbolic link. Files before it may have been written, but the install record $REC was not saved."
 check "27. ... the link is left" test -L "$R/$REC.tmp"
 check "27. ... and nothing outside is touched" grep -q '^Outside\.$' "$TMP/outside-record.txt"
 check "27. ... and the record is unchanged" record_unchanged "$R"
+# A link to /dev/null that appears at the temporary path of a file to write
+# during the run is opened by the creation, which then refuses it, and is
+# left, because this run did not make it.
+installed_project appears-devnull
+rm "$R/$GUIDE"
+standin_after mv "$GUIDE.tmp" ln -s /dev/null "$R/$NAMING.tmp"
+run_standin mv "$R"
+check "27. a link to /dev/null that appears at a file's temporary path during the run: the run stops" rc_is 1
+check "27. ... and says why" out_has "refusing to touch $NAMING.tmp: it is a symbolic link. Files before it may have been written, but the install record $REC was not saved."
+check "27. ... the link is left" test -L "$R/$NAMING.tmp"
+check "27. ... and the file is not replaced" naming_is_old "$R"
 # A file or folder that stops being writable during the run is refused when
 # it is written, the plan's check notwithstanding.
 if [ "$(id -u)" -eq 0 ]; then
@@ -1670,7 +1713,7 @@ if [ "$(id -u)" -eq 0 ]; then
 else
   installed_project locked-later
   rm "$R/$GUIDE"
-  standin_after mv "$GUIDE.tmp" "chmod 444 '$R/$NAMING'"
+  standin_after mv "$GUIDE.tmp" chmod 444 "$R/$NAMING"
   run_standin mv "$R"
   chmod 644 "$R/$NAMING"
   check "27. a file that stops being writable during the run: the run stops" rc_is 1
@@ -1678,7 +1721,7 @@ else
   check "27. ... and the file is not replaced" naming_is_old "$R"
   installed_project folder-locked-later
   rm "$R/$GUIDE"
-  standin_after mv "$GUIDE.tmp" "chmod 555 '$R/$RULES/general'"
+  standin_after mv "$GUIDE.tmp" chmod 555 "$R/$RULES/general"
   run_standin mv "$R"
   chmod 755 "$R/$RULES/general"
   check "27. a folder that stops being writable during the run: the run stops" rc_is 1
