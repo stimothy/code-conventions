@@ -15,7 +15,7 @@ The cases are narrow, and a careful reader of [Queries](../../conventions/databa
 
 ## Details
 
-A review of the conventions that the Commander asked for confirmed this, and a fresh Assayer validated it. Only the Commander states what a convention says, so each point below waits for the Commander's answer.
+A review of the conventions that the Commander asked for confirmed this, and a fresh Assayer validated it. By D0042 each point below is settled by the chain of command, and the study [S0002](../study/S0002-close-the-open-points-of-the-conventions.md) says how.
 
 - **An ORM against bound SQL.** Queries already counts a layer such as PDO as structured when it is used with prepared statements and bound values. It is not said whether an ORM is preferred over such a layer, as also Dapper or JDBC, when a project has both.
 - **Parts that cannot be bound.** It is not said how a raw query handles a part that cannot be bound, such as a sort column the user chose.
@@ -23,7 +23,7 @@ A review of the conventions that the Commander asked for confirmed this, and a f
 
 ## Proposed fix
 
-The Commander chooses for each point, and the answer is then written into the convention and recorded as a decision.
+Each point is answered as the study S0002 sets out, and the answer is then written into the convention and recorded as a decision. The options were:
 
 - **An ORM against bound SQL.** The ORM is preferred where the project has one; or the two structured ways rank equally.
 - **Parts that cannot be bound.** Check it against a fixed list of allowed values; or another rule.

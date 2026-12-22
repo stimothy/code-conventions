@@ -15,7 +15,7 @@ Two agents that follow [Architecture](../../conventions/general/architecture.md)
 
 ## Details
 
-A review of the conventions that the Commander asked for confirmed this, and a fresh Assayer validated it. Only the Commander states what a convention says, so each point below waits for the Commander's answer.
+A review of the conventions that the Commander asked for confirmed this, and a fresh Assayer validated it. By D0042 each point below is settled by the chain of command, and the study [S0002](../study/S0002-close-the-open-points-of-the-conventions.md) says how.
 
 - **Where layers sit.** `architecture.md` applies its boundaries "to the layers inside a topic", but no convention says that layers live inside each topic, and the decision ledger records no such reading. `directories.md` already rules out top-level folders by kind.
 - **Boundaries between subtopics.** After a topic is split into subtopics, it is not said whether "the public way in" and "no circles" hold between those subtopics.
@@ -27,7 +27,7 @@ A review of the conventions that the Commander asked for confirmed this, and a f
 
 ## Proposed fix
 
-The Commander chooses for each point, and the answer is then written into the convention and recorded as a decision.
+Each point is answered as the study S0002 sets out, and the answer is then written into the convention and recorded as a decision. The options were:
 
 - **Where layers sit.** State that layers sit inside each topic, as files or as subfolders; or allow folders by layer at a named level; or confirm the present reading as it stands.
 - **Boundaries between subtopics.** At every level; or only between top-level topics; or only where a split was meant as a boundary.

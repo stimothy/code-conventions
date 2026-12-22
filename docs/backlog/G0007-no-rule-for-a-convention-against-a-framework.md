@@ -15,12 +15,12 @@ A project on a framework with a layout by kind, such as Laravel, Rails or ASP.NE
 
 ## Details
 
-A review of the conventions that the Commander asked for confirmed this, and a fresh Assayer validated it. Only the Commander states what a convention says, so each point below waits for the Commander's answer.
+A review of the conventions that the Commander asked for confirmed this, and a fresh Assayer validated it. By D0042 each point below is settled by the chain of command, and the study [S0002](../study/S0002-close-the-open-points-of-the-conventions.md) says how.
 
 - **Which wins.** [The guide to the conventions](../../conventions/README.md) says that a more specific convention wins over a general one, but nothing covers a framework or tool that has no convention here.
 
 ## Proposed fix
 
-The Commander chooses for each point, and the answer is then written into the convention and recorded as a decision.
+Each point is answered as the study S0002 sets out, and the answer is then written into the convention and recorded as a decision. The options were:
 
 - **Which wins.** The framework or tool wins; or the conventions win and the framework is configured to fit; or decide it together with how projects take in the conventions.
