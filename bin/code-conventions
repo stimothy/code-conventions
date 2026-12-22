@@ -381,7 +381,7 @@ newer_record() {
 # crlf_record LINE: stop, because the record was checked out with Windows line
 # endings.
 crlf_record() {
-  die "the install record $REC is not valid (line $1 ends in a carriage return). The project's git converts line endings when it checks files out, so the installed files there no longer match what was installed. Nothing was written or deleted. Stop git converting the files under .claude/, usually with the line '.claude/** -text' in the project's .gitattributes. A .gitattributes file in a deeper folder takes precedence, so change the rule there if there is one ('git check-attr text eol -- $REC' shows the values in effect). Then check the files under .claude/ out again, and run code-conventions again."
+  die "the install record $REC is not valid (line $1 ends in a carriage return). The project's git converts line endings when it checks files out, so the installed files there no longer match what was installed. Nothing was written or deleted. Stop git converting the files under .claude/, usually with the line '.claude/** -text' in the project's .gitattributes. A .gitattributes file in a deeper folder takes precedence, so change the rule there if there is one ('git check-attr text eol -- $REC' shows the values in effect). Then commit, or save outside the two folders, any change made in $RULES/ or $CC_DIR/ that should be kept, check those two folders out again with 'git rm -r -q --cached -- $RULES $CC_DIR && git checkout HEAD -- $RULES $CC_DIR', and run code-conventions again."
 }
 
 # read_record: validate the record in T, if any, and set OLD_OWNED ("hash

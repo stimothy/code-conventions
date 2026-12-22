@@ -3,7 +3,7 @@ id: "0006"
 title: Installer
 description: "How the code-conventions command installs the rule files into a project and updates them there: what it writes, the install record, how a re-run decides for each file, its refusals and safety limits, how it is tested, and where it departs from the War Table's installer."
 createdAt: 2026-12-22T00:04:41Z
-updatedAt: 2026-12-22T02:29:44Z
+updatedAt: 2026-12-22T03:09:04Z
 ---
 
 # Installer
@@ -70,7 +70,7 @@ The record is committed in the project. It holds no time of the run, and the ins
 
 The record is the boundary for updates and deletions, so the installer validates it before using it for anything. Every line must have one of the forms above. Every path must be relative, must hold no `.` or `..` component, and must use only letters, digits, `.`, `_`, `-` and `/`. An owned path must lie under `.claude/rules/code-conventions/`, matched with its trailing slash, or be the guide's path. So a tampered record cannot make the installer write or delete anything else, the record itself is never owned, and a project's own file beside the folder, such as `.claude/rules/code-conventions-local.md`, is never taken for an installed one. An owned path that differs from a file this version ships only by case is refused, because on a file system that ignores case it would name that file. A path listed twice is refused, and so is a hash that is not 40 or 64 hexadecimal digits. If the record fails, the run stops with an error before anything is written or deleted. An older installer refuses a record with a line it does not know, such as one a newer version adds, because refusing is the safe side, and its message says to update the clone and run it again.
 
-In a project whose Git converts line endings when it checks files out, the record and the installed files arrive with carriage returns. The installer then refuses the record and would see every installed file as edited. Its message names the remedy, which the guide repeats: stop Git converting the files under `.claude/`, usually with the line `.claude/** -text` in the project's `.gitattributes`, check the files out again, and run the installer again.
+In a project whose Git converts line endings when it checks files out, the record and the installed files arrive with carriage returns. The installer then refuses the record and would see every installed file as edited. Its message names the remedy, which the guide repeats: stop Git converting the files under `.claude/`, usually with the line `.claude/** -text` in the project's `.gitattributes`, commit, or save outside the two installed folders, any change made in them that should be kept, check those two folders out again with `git rm -r -q --cached -- .claude/rules/code-conventions .claude/code-conventions && git checkout HEAD -- .claude/rules/code-conventions .claude/code-conventions`, and run the installer again. A plain `git checkout` of the folders is not enough, because Git rewrites only the files it sees as changed and leaves the others with their carriage returns. Removing the folders from the index first makes it write every file again, and it touches nothing outside the two folders, neither the project's own files nor an untracked file in them.
 
 ## How a re-run decides
 

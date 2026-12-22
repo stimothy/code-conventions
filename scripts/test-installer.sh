@@ -418,6 +418,7 @@ sed 's/$/'"$(printf '\r')"'/' "$TMP/good-record" >"$R/$REC"
 run "$R" "$R"
 check "9. a record with Windows line endings stops the run" rc_is 1
 check "9. ... and names the cause and the remedy" out_has ".claude/** -text"
+check "9. ... and the command that checks only the two folders out again" out_has "'git rm -r -q --cached -- $RULES .claude/code-conventions && git checkout HEAD -- $RULES .claude/code-conventions'"
 check "9. ... and does not suggest removing the record" out_lacks "remove it"
 git -C "$R" checkout -q -- .
 run "$R" "$R"

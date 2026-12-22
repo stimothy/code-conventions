@@ -52,7 +52,7 @@ Do not edit an installed rule file. To depart from a convention, write a rule fi
 
 ## Line endings
 
-If the project's Git converts line endings when it checks files out, the installed files arrive with a carriage return at the end of every line, so the command refuses the record and would see every installed file as edited. Stop Git converting the files under `.claude/`, usually with the line `.claude/** -text` in the project's `.gitattributes`. A `.gitattributes` file in a deeper folder takes precedence, so change the rule there if there is one. `git check-attr text eol -- .claude/code-conventions/installed.txt` shows the values in effect. Then check the files under `.claude/` out again, and run the command again.
+If the project's Git converts line endings when it checks files out, the installed files arrive with a carriage return at the end of every line, so the command refuses the record and would see every installed file as edited. Stop Git converting the files under `.claude/`, usually with the line `.claude/** -text` in the project's `.gitattributes`. A `.gitattributes` file in a deeper folder takes precedence, so change the rule there if there is one. `git check-attr text eol -- .claude/code-conventions/installed.txt` shows the values in effect. Then commit, or save outside the two folders, any change made in `.claude/rules/code-conventions/` or `.claude/code-conventions/` that should be kept, because the next step discards it. Check those two folders out again with `git rm -r -q --cached -- .claude/rules/code-conventions .claude/code-conventions && git checkout HEAD -- .claude/rules/code-conventions .claude/code-conventions`, which leaves the project's other files alone, and run the command again.
 
 ## Markdown lint
 
