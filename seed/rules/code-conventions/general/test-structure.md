@@ -129,6 +129,6 @@ test("a customer with an overdue invoice cannot order on credit", (): void => {
 
 Create shared test helpers for common objects that are used throughout many tests, such as a product with a name and a price.
 
-File a shared helper by its topic, such as with the code for products, and not in a grab bag such as `helpers/`, as [Directories](directories.md#organize-directories-by-major-topic) says.
+Put a shared helper with the tests of its topic, such as with the tests for products, and not in a grab bag such as `helpers/`, as [Directories](directories.md#organize-directories-by-major-topic) says.
 
-A shared helper saves each test the overhead of creating common objects.
+A shared helper saves each test the overhead of creating common objects. It is found by the topic of the objects it creates, as the code is.

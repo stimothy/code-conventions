@@ -16,13 +16,13 @@ A test written first makes you decide what the code should do before you write i
 
 Choose for each test the kind that fits what it tests, and follow the testing pyramid: more unit tests than integration tests, and more integration tests than end-to-end tests.
 
-- **Unit test:** tests one piece of code, and mocks what it is not explicitly trying to test.
+- **Unit test:** tests one piece of code. It uses real domain objects and DTOs, and mocks everything else that it is not trying to test. Whatever reaches an edge is still mocked, also when a domain object could reach it.
 - **Integration test:** tests the [edges](architecture.md#focus-on-plug-and-play-ports) of the code, such as databases and caches, and does not mock them.
 - **End-to-end test:** tests a full flow.
 
 Where the code has a [port](architecture.md#focus-on-plug-and-play-ports), a mock can plug into it.
 
-A unit test is quick to run, and its failure points to one piece of code, so the pyramid has the most of them. A mock cannot show that the code works with the real database, so an integration test uses the real one. An end-to-end test shows that the parts work together, but it is the slowest, and its failure can come from anywhere in the flow.
+A unit test is quick to run, and its failure points to one piece of code, so the pyramid has the most of them. Real domain objects and DTOs, such as those that [shared helpers](test-structure.md#share-helpers-for-common-objects) create, are cheap to use, and a test that mocks its data partly tests its own mocks. A mock cannot show that the code works with the real database, so an integration test uses the real one. An end-to-end test shows that the parts work together, but it is the slowest, and its failure can come from anywhere in the flow.
 
 The examples use the test runner [Jest](https://jestjs.io/). In the examples, the unit test is about adding up amounts, so it mocks where they come from. The integration test is about reading them from the database, so it uses a real one: `testDatabase` connects to a database that starts empty.
 
@@ -77,9 +77,9 @@ A test that does not assert what matters passes even when the code is wrong. The
 
 ## Focus on 80% code coverage
 
-Focus on 80% code coverage as the mark to meet, for the project as a whole. Code coverage is the share of the code that runs when the tests run.
+Focus on 80% code coverage as the mark to meet, for the project as a whole. Code coverage is the share of the code that runs when the tests run. Have a check that fails when a run of all the tests covers less than 80% of the lines of the project, or of the statements where the tool counts no lines. What is counted is the code the project wrote, set when the check is set up.
 
-Code that no test runs can break without a test noticing, and a mark shows when too much of the project is left untested. Coverage shows only that code ran, not that a test checked what it did. A test written only to raise the number therefore does not [merit its existence](#make-every-test-merit-its-existence).
+Code that no test runs can break without a test noticing, and a mark shows when too much of the project is left untested. A check that fails stops coverage from falling unnoticed, and a named measure keeps a project from choosing the highest figure its tool reports. Only a run of all the tests is held to the mark, because a partial run, such as the single test that test-first work runs, covers only part of the code. Coverage shows only that code ran, not that a test checked what it did. A test written only to raise the number therefore does not [merit its existence](#make-every-test-merit-its-existence).
 
 ## Never weaken a check to get past a failure
 
@@ -87,7 +87,7 @@ Never weaken, skip or change a test or another check to get past a failure. Chan
 
 Never decide alone to weaken or skip a check. If you think it is needed, present it to the Commander, the human who leads the project, who gives or refuses permission. Fixing a test or check that is written wrong needs no permission, as long as the fix does not weaken or skip it.
 
-Weakening a check includes loosening what a test asserts, turning off a lint rule, and lowering the [coverage mark](#focus-on-80-code-coverage) or leaving code out of the count to meet it. Configuring a linter to fit the conventions when the project sets it up is not weakening a check, as [Formatting and linting](formatting-and-linting.md#use-a-formatter-and-a-linter) says.
+Weakening a check includes loosening what a test asserts, turning off a lint rule, and lowering the [coverage mark](#focus-on-80-code-coverage) or changing what it counts to get past a failure. Configuring a linter to fit the conventions when the project sets it up is not weakening a check, as [Formatting and linting](formatting-and-linting.md#use-a-formatter-and-a-linter) says, and neither is leaving generated or third-party code and the tests themselves out of the count when the coverage check is set up.
 
 Changing a test because the code should now do something else is not getting past a failure. The changed test then leads the code, as in [TDD](#work-by-tdd-principles).
 
