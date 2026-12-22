@@ -8,20 +8,20 @@ Think about the time and memory that rendering the DOM takes in tests. Group DOM
 
 Every DOM that a test renders takes time to build and memory to hold, so grouping the rendering saves both. A render of its own keeps each test independent of the others. [Value quality and weigh the cost of a test](../general/testing.md#value-quality-and-weigh-the-cost-of-a-test) asks for the same care with every test.
 
-The examples are in React with TypeScript, and use the test runner [Jest](https://jestjs.io/) with [React Testing Library](https://testing-library.com/docs/react-testing-library/intro/) and [jest-dom](https://github.com/testing-library/jest-dom). In the bad version, two tests render the same state to check one thing each.
+The examples are in React with TypeScript, and use the test runner [Jest](https://jestjs.io/) with [React Testing Library](https://testing-library.com/docs/react-testing-library/intro/) and [jest-dom](https://github.com/testing-library/jest-dom). The component renders from the [shared DTO](../general/architecture.md#reach-the-backend-from-the-frontend-through-its-api) `InvoiceSummary`, written as a plain object. In the bad version, two tests render the same state to check one thing each.
 
 Good:
 
 ```tsx
 import { render, screen } from "@testing-library/react";
 
-import { Invoice } from "./invoice";
-import { InvoiceSummary } from "./invoice-summary";
+import { InvoiceSummary } from "../invoice-summary";
+import { InvoiceSummaryCard } from "./invoice-summary-card";
 
 test("an unpaid invoice shows the amount due and can be paid", (): void => {
-  const invoice = new Invoice({ totalInCents: 5000 });
+  const summary: InvoiceSummary = { invoiceNumber: "INV-1001", amountDueInCents: 5000 };
 
-  render(<InvoiceSummary invoice={invoice} />);
+  render(<InvoiceSummaryCard summary={summary} />);
 
   expect(screen.getByText("Amount due: $50.00")).toBeVisible();
   expect(screen.getByRole("button", { name: "Pay" })).toBeEnabled();
@@ -33,21 +33,21 @@ Bad:
 ```tsx
 import { render, screen } from "@testing-library/react";
 
-import { Invoice } from "./invoice";
-import { InvoiceSummary } from "./invoice-summary";
+import { InvoiceSummary } from "../invoice-summary";
+import { InvoiceSummaryCard } from "./invoice-summary-card";
 
 test("an unpaid invoice shows the amount due", (): void => {
-  const invoice = new Invoice({ totalInCents: 5000 });
+  const summary: InvoiceSummary = { invoiceNumber: "INV-1001", amountDueInCents: 5000 };
 
-  render(<InvoiceSummary invoice={invoice} />);
+  render(<InvoiceSummaryCard summary={summary} />);
 
   expect(screen.getByText("Amount due: $50.00")).toBeVisible();
 });
 
 test("an unpaid invoice can be paid", (): void => {
-  const invoice = new Invoice({ totalInCents: 5000 });
+  const summary: InvoiceSummary = { invoiceNumber: "INV-1001", amountDueInCents: 5000 };
 
-  render(<InvoiceSummary invoice={invoice} />);
+  render(<InvoiceSummaryCard summary={summary} />);
 
   expect(screen.getByRole("button", { name: "Pay" })).toBeEnabled();
 });
