@@ -1451,8 +1451,8 @@ no_tmp_left() { [ -z "$(cd "$1/.claude" && find . -name '*.tmp')" ]; }
 naming_is_old() { cmp -s "$OLD_NAMING" "$1/$NAMING"; }
 record_unchanged() { git -C "$1" diff --quiet -- "$REC"; }
 # standin TOOL MATCH [partial]: put a stand-in for TOOL in $TMP/standin-TOOL,
-# which fails when an argument holds MATCH, after writing a partial file
-# there when asked to, and otherwise runs the real TOOL.
+# which fails when an argument holds MATCH, after writing part of a copy to
+# its output when asked to, and otherwise runs the real TOOL.
 # shellcheck disable=SC2016 # the stand-in's own variables
 standin() {
   _real=$(command -v "$1") || return 1
@@ -1461,7 +1461,7 @@ standin() {
     echo '#!/bin/sh'
     echo 'for a in "$@"; do'
     echo "  case \$a in *'$2'*)"
-    if [ -n "${3:-}" ]; then echo '    printf partial >"$a"'; fi
+    if [ -n "${3:-}" ]; then echo '    printf partial'; fi
     echo "    echo '$1: a stand-in failure' >&2; exit 1 ;;"
     echo '  esac'
     echo 'done'
@@ -1502,6 +1502,58 @@ for bits in 4750:-rwsr-x---:-rwxr-x--- 1755:-rwxr-xr-t:-rwxr-xr-x; do
     echo "SKIP: 27. a file with mode ${bits%%:*} (this system does not let the test set it)"
   fi
 done
+# A file with no execute permission gets its permissions when its new copy is
+# created, through the umask, so the copy never has wider ones, and chmod
+# then gives them again by the path. The stand-in chmod writes the mode of
+# the copy it is given to $TMP/mode-at-chmod before it runs the real chmod.
+# The test's own umask is set to one that would give the copy other
+# permissions.
+mkdir -p "$TMP/standin-chmod-seen"
+# shellcheck disable=SC2016 # the stand-in's own variables
+{
+  echo '#!/bin/sh'
+  echo 'for a in "$@"; do'
+  echo '  case $a in *"$CC_SEEN_MATCH"*) ls -ld -- "$a" | cut -c1-10 >"$CC_SEEN_OUT" ;; esac'
+  echo 'done'
+  echo "exec '$(command -v chmod)' \"\$@\""
+} >"$TMP/standin-chmod-seen/chmod"
+chmod +x "$TMP/standin-chmod-seen/chmod"
+CC_SEEN_MATCH=$NAMING.tmp
+CC_SEEN_OUT=$TMP/mode-at-chmod
+export CC_SEEN_MATCH CC_SEEN_OUT
+umask_was=$(umask)
+umask 022
+installed_project mode600
+chmod 600 "$R/$NAMING"
+run_standin chmod-seen "$R"
+check "27. a file with mode 600: exits 0" rc_is 0
+check "27. ... the file holds the newer version" cmp -s "$NEW_NAMING" "$R/$NAMING"
+check "27. ... and keeps its permissions" mode_is "$R/$NAMING" -rw-------
+check "27. ... its new copy has them from its creation" test "$(cat "$TMP/mode-at-chmod" 2>/dev/null)" = -rw-------
+# Where the folder has a default access control list, which takes the place
+# of the umask at a creation, chmod still gives the copy the file's
+# permissions. acl_works DIR: succeed when setfacl can give DIR a default
+# list that a new file there follows instead of the umask.
+acl_works() {
+  command -v setfacl >/dev/null 2>&1 || return 1
+  setfacl -d -m u::rwx,g::rwx,o::--- "$1" 2>/dev/null || return 1
+  : >"$1/acl-probe" || return 1
+  mode_is "$1/acl-probe" -rw-rw----
+  _ok=$?
+  rm -f "$1/acl-probe"
+  return "$_ok"
+}
+installed_project mode600-acl
+chmod 600 "$R/$NAMING"
+if acl_works "$R/$RULES/general"; then
+  run_with "$C13/bin/code-conventions" "$R" "$R"
+  check "27. a file with mode 600 in a folder with a default access control list: exits 0" rc_is 0
+  check "27. ... the file holds the newer version" cmp -s "$NEW_NAMING" "$R/$NAMING"
+  check "27. ... and keeps its permissions" mode_is "$R/$NAMING" -rw-------
+else
+  echo "SKIP: 27. a file with mode 600 in a folder with a default access control list (setfacl is missing here, or a default list does not take the place of the umask)"
+fi
+umask "$umask_was"
 
 # A file that is not writable is refused, not replaced, before anything is
 # written: the guide, which the plan writes first, is not written either.
@@ -1526,10 +1578,12 @@ fi
 
 # Each step of the write that fails stops the run, leaves the file whole and
 # removes the temporary file.
-# write_fails LABEL TOOL MATCH TEXT [partial]: the newer version, with TOOL
-# failing on MATCH, stops with TEXT and leaves the file as it was.
+# write_fails LABEL TOOL MATCH TEXT [partial [MODE]]: the newer version, with
+# TOOL failing on MATCH, stops with TEXT and leaves the file as it was, which
+# has MODE when one is given.
 write_fails() {
   installed_project "$2"
+  if [ -n "${6:-}" ]; then chmod "$6" "$R/$NAMING"; fi
   standin "$2" "$3" "${5:-}"
   run_standin "$2" "$R"
   check "27. $1: the run stops" rc_is 1
@@ -1539,9 +1593,10 @@ write_fails() {
   check "27. ... no temporary file is left" no_tmp_left "$R"
   check "27. ... and the record is unchanged" record_unchanged "$R"
 }
-write_fails "a copy that fails half way" cp "$NAMING.tmp" "the copy failed" partial
-check "27. ... (the stand-in cp wrote part of the copy and failed)" out_has "cp: a stand-in failure"
-write_fails "a chmod that fails" chmod "$NAMING.tmp" "cannot give the new copy the file's permissions"
+write_fails "a copy that fails half way" cat "$NEW_NAMING" "the copy failed" partial
+check "27. ... (the stand-in cat wrote part of the copy and failed)" out_has "cat: a stand-in failure"
+# The new copy of every file that exists is given its permissions by chmod.
+write_fails "a chmod that fails" chmod "$NAMING.tmp" "cannot give the new copy the file's permissions" "" 750
 write_fails "a move that fails" mv "$NAMING.tmp" "cannot move $NAMING.tmp over it"
 write_fails "a folder that cannot be made" mkdir "$RULES/general" "cannot create its folder"
 write_fails "permissions that cannot be read" ls "$NAMING" "cannot read its permissions"
@@ -1642,9 +1697,19 @@ record_fails "a folder of the record that cannot be made" mkdir .claude/code-con
 # status. It changes the project part way through a run. The stand-in's code
 # is fixed, and the tool, MATCH, COMMAND and the ARGs reach it through the
 # environment, so that no path is ever written into shell code, where a
-# quote in TMPDIR would break it.
-# shellcheck disable=SC2016 # the stand-in's own variables
+# quote in TMPDIR would break it. standin_before is the same, but runs
+# COMMAND before the real TOOL, and fails without running it when COMMAND
+# fails, so that a case whose change did not happen fails too.
 standin_after() {
+  CC_AFTER_FIRST=0
+  standin_around "$@"
+}
+standin_before() {
+  CC_AFTER_FIRST=1
+  standin_around "$@"
+}
+# shellcheck disable=SC2016 # the stand-in's own variables
+standin_around() {
   CC_AFTER_REAL=$(command -v "$1") || return 1
   CC_AFTER_MATCH=$2
   CC_AFTER_CMD=$(command -v "$3") || return 1
@@ -1653,12 +1718,13 @@ standin_after() {
   CC_AFTER_1=$1
   CC_AFTER_2=$2
   CC_AFTER_3=${3-}
-  export CC_AFTER_REAL CC_AFTER_MATCH CC_AFTER_CMD CC_AFTER_N CC_AFTER_1 CC_AFTER_2 CC_AFTER_3
+  export CC_AFTER_REAL CC_AFTER_MATCH CC_AFTER_CMD CC_AFTER_N CC_AFTER_1 CC_AFTER_2 CC_AFTER_3 \
+    CC_AFTER_FIRST
   mkdir -p "$TMP/standin-${CC_AFTER_REAL##*/}"
   {
     echo '#!/bin/sh'
-    echo '"$CC_AFTER_REAL" "$@"'
-    echo 'rc=$?'
+    echo 'rc=0'
+    echo '[ "$CC_AFTER_FIRST" = 1 ] || { "$CC_AFTER_REAL" "$@" || rc=$?; }'
     echo 'for a in "$@"; do'
     echo '  case $a in'
     echo '    *"$CC_AFTER_MATCH"*)'
@@ -1666,10 +1732,11 @@ standin_after() {
     echo '        "$CC_AFTER_CMD" "$CC_AFTER_1" "$CC_AFTER_2" "$CC_AFTER_3"'
     echo '      else'
     echo '        "$CC_AFTER_CMD" "$CC_AFTER_1" "$CC_AFTER_2"'
-    echo '      fi'
+    echo '      fi || [ "$CC_AFTER_FIRST" != 1 ] || exit 97'
     echo '      ;;'
     echo '  esac'
     echo 'done'
+    echo '[ "$CC_AFTER_FIRST" != 1 ] || { "$CC_AFTER_REAL" "$@" || rc=$?; }'
     echo 'exit $rc'
   } >"$TMP/standin-${CC_AFTER_REAL##*/}/${CC_AFTER_REAL##*/}"
   chmod +x "$TMP/standin-${CC_AFTER_REAL##*/}/${CC_AFTER_REAL##*/}"
@@ -1706,6 +1773,210 @@ check "27. a link to /dev/null that appears at a file's temporary path during th
 check "27. ... and says why" out_has "refusing to touch $NAMING.tmp: it is a symbolic link. Files before it may have been written, but the install record $REC was not saved."
 check "27. ... the link is left" test -L "$R/$NAMING.tmp"
 check "27. ... and the file is not replaced" naming_is_old "$R"
+# swap_folder FOLDER TARGET: move FOLDER aside and put a symbolic link to
+# TARGET in its place, so that a folder on the way becomes a link part way
+# through a run.
+# shellcheck disable=SC2016 # the script's own variables
+printf '#!/bin/sh\nmv -- "$1" "$1.real" && ln -s "$2" "$1"\n' >"$TMP/swap-folder"
+chmod +x "$TMP/swap-folder"
+is_empty() { [ -d "$1" ] && [ -z "$(ls -A "$1")" ]; }
+# A folder on the way to a file's temporary path that becomes a link before
+# the file is written is refused before the temporary file is created.
+installed_project folder-link-before
+rm "$R/$GUIDE"
+mkdir "$TMP/folder-before"
+standin_after mv "$GUIDE.tmp" "$TMP/swap-folder" "$R/$RULES/general" "$TMP/folder-before"
+run_standin mv "$R"
+check "27. a folder on the way to a temporary path that becomes a link before the write: the run stops" rc_is 1
+check "27. ... and says why" out_has "refusing to touch $NAMING.tmp: $RULES/general is a symbolic link. Files before it may have been written"
+check "27. ... and nothing is created in the folder it leads to" is_empty "$TMP/folder-before"
+# Something that appears at the temporary path when its folder is made, and
+# that the creation opens without making it, is refused and left.
+installed_project devnull-at-open
+standin_after mkdir "$RULES/general" ln -s /dev/null "$R/$NAMING.tmp"
+run_standin mkdir "$R"
+check "27. a link to /dev/null at the temporary path when the creation opens it: the run stops" rc_is 1
+check "27. ... and says why" out_has "refusing to touch $NAMING.tmp: it is a symbolic link. Files before it may have been written"
+check "27. ... the link is left" test -L "$R/$NAMING.tmp"
+check "27. ... and the file is not replaced" naming_is_old "$R"
+# A file that appears at the temporary path when its folder is made fails
+# the creation, and is neither written into nor removed.
+installed_project file-at-open
+standin_after mkdir "$RULES/general" cp "$TMP/mine.txt" "$R/$NAMING.tmp"
+run_standin mkdir "$R"
+check "27. a file that appears at the temporary path when its folder is made: the run stops" rc_is 1
+check "27. ... and says why" out_has "cannot write $NAMING: cannot create $NAMING.tmp. Files before it may have been written"
+check "27. ... the file is left as it was" grep -q '^Mine\.$' "$R/$NAMING.tmp"
+check "27. ... and the file it would replace is not replaced" naming_is_old "$R"
+# A folder on the way that becomes a link when it is made is refused right
+# after the creation, before anything is written into the new file, which is
+# left, because the run cannot tell it from one it did not make.
+installed_project folder-link-at-open
+mkdir "$TMP/folder-at-open"
+standin_after mkdir "$RULES/general" "$TMP/swap-folder" "$R/$RULES/general" "$TMP/folder-at-open"
+run_standin mkdir "$R"
+check "27. a folder on the way that becomes a link when the temporary file is created: the run stops" rc_is 1
+check "27. ... and says why" out_has "refusing to touch $NAMING.tmp: $RULES/general is a symbolic link. Files before it may have been written"
+check "27. ... and nothing is written into the file created there" test -f "$TMP/folder-at-open/naming.md.tmp" -a ! -s "$TMP/folder-at-open/naming.md.tmp"
+# The temporary file is checked after the copy is written into it: before a
+# chmod gives it an execute permission, and right before the move, together
+# with the file it replaces. A link that replaces either is refused, and
+# nothing is done through it.
+echo "Outside." >"$TMP/outside-mode.txt"
+chmod 600 "$TMP/outside-mode.txt"
+installed_project tmp-link-before-chmod
+chmod 750 "$R/$NAMING"
+standin_after cat "$NEW_NAMING" ln -sf "$TMP/outside-mode.txt" "$R/$NAMING.tmp"
+run_standin cat "$R"
+check "27. a temporary file replaced by a link after the copy, before its chmod: the run stops" rc_is 1
+check "27. ... and says why" out_has "refusing to touch $NAMING.tmp: it is a symbolic link. Files before it may have been written"
+check "27. ... the permissions of the file the link leads to are unchanged" mode_is "$TMP/outside-mode.txt" -rw-------
+check "27. ... and the file is not replaced" naming_is_old "$R"
+installed_project tmp-link-before-move
+standin_after cat "$NEW_NAMING" ln -sf "$TMP/outside-mode.txt" "$R/$NAMING.tmp"
+run_standin cat "$R"
+check "27. a temporary file replaced by a link after the copy, before the move: the run stops" rc_is 1
+check "27. ... and says why" out_has "refusing to touch $NAMING.tmp: it is a symbolic link. Files before it may have been written"
+check "27. ... and the file is not replaced" test -f "$R/$NAMING" -a ! -L "$R/$NAMING"
+check "27. ... and keeps its content" naming_is_old "$R"
+installed_project dest-link-before-move
+mkdir "$TMP/folder-dest-1"
+standin_after cat "$NEW_NAMING" ln -sf "$TMP/folder-dest-1" "$R/$NAMING"
+run_standin cat "$R"
+check "27. a file replaced by a link to a folder before the move: the run stops" rc_is 1
+check "27. ... and says why" out_has "refusing to touch $NAMING: it is a symbolic link. Files before it may have been written"
+check "27. ... and nothing lands in the folder" is_empty "$TMP/folder-dest-1"
+# The move replaces a link to a folder at the path, and never follows it into
+# the folder, for a file and for the record. put_link TARGET PATH replaces
+# PATH with a link to TARGET and fails unless the link is then there.
+# shellcheck disable=SC2016 # the script's own variables
+printf '%s\n' '#!/bin/sh' 'ln -sf -- "$1" "$2" && [ -L "$2" ]' >"$TMP/put-link"
+chmod +x "$TMP/put-link"
+installed_project dest-link-at-move
+mkdir "$TMP/folder-dest-2"
+standin_before mv "$NAMING.tmp" "$TMP/put-link" "$TMP/folder-dest-2" "$R/$NAMING"
+run_standin mv "$R"
+check "27. a file replaced by a link to a folder as it is moved: exits 0" rc_is 0
+check "27. ... nothing lands in the folder" is_empty "$TMP/folder-dest-2"
+check "27. ... and the file is the newer version, a regular file" test -f "$R/$NAMING" -a ! -L "$R/$NAMING"
+check "27. ... with the newer content" cmp -s "$NEW_NAMING" "$R/$NAMING"
+installed_project record-link-at-move
+mkdir "$TMP/folder-dest-3"
+standin_before mv "$REC.tmp" "$TMP/put-link" "$TMP/folder-dest-3" "$R/$REC"
+run_standin mv "$R"
+check "27. a record replaced by a link to a folder as it is moved: exits 0" rc_is 0
+check "27. ... nothing lands in the folder" is_empty "$TMP/folder-dest-3"
+check "27. ... and the record is a regular file" test -f "$R/$REC" -a ! -L "$R/$REC"
+check "27. ... that records the newer version" test "$(recorded_hash "$R" "$NAMING")" = "$(git hash-object --no-filters "$NEW_NAMING")"
+# A file or record that is not a regular file after its move stops the run.
+installed_project dest-gone-after-move
+standin_after mv "$NAMING.tmp" rm -f "$R/$NAMING"
+run_standin mv "$R"
+check "27. a file that is missing after its move: the run stops" rc_is 1
+check "27. ... and says why" out_has "cannot write $NAMING: it is missing or is not a regular file after the move. Files before it may have been written, but the install record $REC was not saved."
+installed_project record-gone-after-move
+standin_after mv "$REC.tmp" rm -f "$R/$REC"
+run_standin mv "$R"
+check "27. a record that is missing after its move: the run stops" rc_is 1
+check "27. ... and says why" out_has "the files were written, but the install record $REC is missing or is not a regular file after it was saved."
+# A file or record that is a link to a regular file after its move stops the
+# run too.
+echo "Outside." >"$TMP/outside-regular.txt"
+installed_project dest-link-after-move
+standin_after mv "$NAMING.tmp" ln -sf "$TMP/outside-regular.txt" "$R/$NAMING"
+run_standin mv "$R"
+check "27. a file that is a link to a regular file after its move: the run stops" rc_is 1
+check "27. ... and says why" out_has "cannot write $NAMING: it is missing or is not a regular file after the move."
+installed_project record-link-after-move
+standin_after mv "$REC.tmp" ln -sf "$TMP/outside-regular.txt" "$R/$REC"
+run_standin mv "$R"
+check "27. a record that is a link to a regular file after its move: the run stops" rc_is 1
+check "27. ... and says why" out_has "the files were written, but the install record $REC is missing or is not a regular file after it was saved."
+# The check after the open of a temporary file looks at what the descriptor
+# holds, not only at the path. fifo-at-tmp PATH FIFO puts a link to a new
+# FIFO at PATH, at which the creation waits, and then, in the background and
+# a second later, puts a regular file holding "Other." at PATH in its place,
+# reads the FIFO into FIFO.read, and marks FIFO.done when the FIFO is closed.
+# The creation has opened the FIFO, so the path's checks alone would pass.
+# shellcheck disable=SC2016 # the script's own variables
+printf '%s\n' '#!/bin/sh' 'rm -f "$2" "$2.read" "$2.done"' 'mkfifo "$2" && ln -s "$2" "$1" || exit 1' \
+  '(sleep 1; rm -f "$1"; echo Other. >"$1"; cat "$2" >"$2.read"; : >"$2.done") </dev/null >/dev/null 2>&1 &' \
+  >"$TMP/fifo-at-tmp"
+chmod +x "$TMP/fifo-at-tmp"
+# fifo_closed FIFO: succeed when the reader of fifo-at-tmp finished, because
+# the run opened the FIFO and closed it, within ten seconds. Otherwise
+# release the reader, so that it never waits after the test.
+fifo_closed() {
+  _i=0
+  while [ ! -e "$1.done" ] && [ "$_i" -lt 10 ]; do
+    sleep 1
+    _i=$((_i + 1))
+  done
+  [ -e "$1.done" ] && return 0
+  (: >"$1") &
+  _p=$!
+  sleep 1
+  kill "$_p" 2>/dev/null
+  return 1
+}
+installed_project fd-check
+standin_after mkdir "$RULES/general" "$TMP/fifo-at-tmp" "$R/$NAMING.tmp" "$TMP/fifo-file"
+run_standin mkdir "$R"
+check "27. a temporary file whose open meets a FIFO, with a regular file at its path by the check: the open is reached" fifo_closed "$TMP/fifo-file"
+check "27. ... the run stops" rc_is 1
+check "27. ... and says why" out_has "cannot write $NAMING: cannot create $NAMING.tmp. Files before it may have been written"
+check "27. ... nothing is written into the FIFO" test ! -s "$TMP/fifo-file.read"
+check "27. ... the file at the path is left as it is" grep -q '^Other\.$' "$R/$NAMING.tmp"
+check "27. ... and the file is not replaced" naming_is_old "$R"
+installed_project fd-check-record
+standin_after mkdir "$R/.claude/code-conventions" "$TMP/fifo-at-tmp" "$R/$REC.tmp" "$TMP/fifo-record"
+run_standin mkdir "$R"
+check "27. a temporary record whose open meets a FIFO, with a regular file at its path by the check: the open is reached" fifo_closed "$TMP/fifo-record"
+check "27. ... the run stops" rc_is 1
+check "27. ... and says that the record was not saved" out_has "the files were written, but the install record $REC was not saved. Run code-conventions again."
+check "27. ... nothing is written into the FIFO" test ! -s "$TMP/fifo-record.read"
+check "27. ... the file at the path is left as it is" grep -q '^Other\.$' "$R/$REC.tmp"
+check "27. ... and the record is unchanged" record_unchanged "$R"
+# The record's folder that becomes a link when it is made is refused right
+# after the creation of the temporary record, before anything is written.
+installed_project record-folder-link-at-open
+mkdir "$TMP/folder-record-open"
+standin_after mkdir "$R/.claude/code-conventions" "$TMP/swap-folder" "$R/.claude/code-conventions" "$TMP/folder-record-open"
+run_standin mkdir "$R"
+check "27. the record's folder that becomes a link when the temporary record is created: the run stops" rc_is 1
+check "27. ... and says why" out_has "refusing to touch $REC.tmp: .claude/code-conventions is a symbolic link. Files before it may have been written, but the install record $REC was not saved."
+check "27. ... and nothing is written into the file created there" test -f "$TMP/folder-record-open/installed.txt.tmp" -a ! -s "$TMP/folder-record-open/installed.txt.tmp"
+# A mv that exits 0 on -h is not given -h.
+installed_project h-exits-0
+mkdir -p "$TMP/standin-mv-h0"
+# shellcheck disable=SC2016 # the stand-in's own variables
+{
+  echo '#!/bin/sh'
+  echo 'for a in "$@"; do'
+  echo '  case $a in -T) exit 2 ;; -h) exit 0 ;; esac'
+  echo 'done'
+  echo "exec '$(command -v mv)' \"\$@\""
+} >"$TMP/standin-mv-h0/mv"
+chmod +x "$TMP/standin-mv-h0/mv"
+run_standin mv-h0 "$R"
+check "27. a mv that exits 0 on -h: exits 0" rc_is 0
+check "27. ... and the file holds the newer version" cmp -s "$NEW_NAMING" "$R/$NAMING"
+# A mv that has neither -T nor -h still installs, with a plain move.
+installed_project plain-mv
+mkdir -p "$TMP/standin-mv-plain"
+# shellcheck disable=SC2016 # the stand-in's own variables
+{
+  echo '#!/bin/sh'
+  echo 'for a in "$@"; do'
+  echo '  case $a in -T | -h | -Q | --help) echo "mv: illegal option $a" >&2; exit 2 ;; esac'
+  echo 'done'
+  echo "exec '$(command -v mv)' \"\$@\""
+} >"$TMP/standin-mv-plain/mv"
+chmod +x "$TMP/standin-mv-plain/mv"
+run_standin mv-plain "$R"
+check "27. a mv with neither -T nor -h: exits 0" rc_is 0
+check "27. ... the file holds the newer version" cmp -s "$NEW_NAMING" "$R/$NAMING"
+check "27. ... and the record is saved" out_has "record   $REC"
 # A file or folder that stops being writable during the run is refused when
 # it is written, the plan's check notwithstanding.
 if [ "$(id -u)" -eq 0 ]; then
