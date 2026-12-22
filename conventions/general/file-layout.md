@@ -4,7 +4,7 @@ The order of what is inside a source file.
 
 ## Order imports alphabetically
 
-Order the imports of a file alphabetically. Where the convention of the language puts imports into groups, keep its groups and order the imports alphabetically inside each one.
+Order the imports of a file alphabetically, sorted by module path. Where the convention of the language puts imports into groups, keep its groups and order the imports alphabetically by module path inside each one.
 
 In an alphabetical list, a reader can find an import or see that it is missing at a glance, and nobody has to decide where a new one goes. Keeping the groups of the language lets its usual formatters do the ordering.
 
