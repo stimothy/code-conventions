@@ -10,7 +10,6 @@ It is not a changelog or a history.
 This section lists work being done now.
 
 - The open points that the review of the conventions found, logged as G0001 to [G0008](backlog/G0008-topics-with-no-convention.md), are being closed in the small changes of the study [S0002](study/S0002-close-the-open-points-of-the-conventions.md), after the decisions [D0042](decisions/2026-12-22.md#d0042-open-points-of-the-conventions-follow-the-chain-of-command) to [D0047](decisions/2026-12-22.md#d0047-reach-of-the-decided-answers). Seventeen changes have merged: changes 1 to 7, 9 and 12 to 20. Every key decision is written into the conventions. Changes 8, 10 and 11 wait for the Commander, and the series ends with them.
-- One change works through the backlog: it makes the installer find a file it cannot write before it writes anything, and corrects its messages, its guide and its design doc ([G0022](backlog/G0022-unwritable-file-is-found-only-after-writing-starts.md), [B0006](backlog/B0006-failing-removal-ends-the-run-without-the-installers-message.md), [B0007](backlog/B0007-temporary-record-that-appears-during-a-run-is-deleted.md), [B0008](backlog/B0008-installers-test-cannot-run-under-bash.md), [B0011](backlog/B0011-guide-promises-that-a-projects-own-tmp-file-is-kept.md), [B0012](backlog/B0012-wrong-advice-when-the-seed-check-cannot-run.md), [B0013](backlog/B0013-inaccuracies-in-the-installers-design-doc.md)).
 
 ## Waiting on the Commander
 

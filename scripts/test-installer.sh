@@ -7,9 +7,13 @@
 # repositories, all made under one folder from mktemp -d, with HOME set to a
 # folder under it for the whole run, and removes that folder at the end. It
 # never touches a real project or the real home directory. The installer runs
-# with no terminal. Cases that need another version of the conventions copy
-# this repository's installer, generator and sources into a throwaway clone
-# and change them there.
+# with no terminal, from a snapshot of this checkout: a git repository made
+# under that folder at the start, holding the installer, the generator, the
+# sources and the seed as they are in the working tree. So other work in the
+# checkout while the test runs, such as a git rm, cannot change the version
+# the installer records between two runs of a case. Cases that need another
+# version of the conventions copy the snapshot's installer, generator and
+# sources into a throwaway clone and change them there.
 #
 # The installer runs under the shell named by CODE_CONVENTIONS_TEST_SHELL
 # (default sh), so `CODE_CONVENTIONS_TEST_SHELL=dash dash
@@ -26,8 +30,7 @@ unset CDPATH GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR \
   GIT_ICASE_PATHSPECS
 
 SH=${CODE_CONVENTIONS_TEST_SHELL:-sh}
-CLONE=$(cd -P -- "$(dirname -- "$0")/.." && pwd -P) || exit 1
-INSTALLER=$CLONE/bin/code-conventions
+SOURCE=$(cd -P -- "$(dirname -- "$0")/.." && pwd -P) || exit 1
 RULES=.claude/rules/code-conventions
 REC=.claude/code-conventions/installed.txt
 GUIDE=.claude/code-conventions/README.md
@@ -47,6 +50,21 @@ GIT_COMMITTER_NAME="test"
 GIT_COMMITTER_EMAIL=test@example.invalid
 export HOME XDG_CONFIG_HOME GIT_CONFIG_NOSYSTEM GIT_AUTHOR_NAME GIT_AUTHOR_EMAIL \
   GIT_COMMITTER_NAME GIT_COMMITTER_EMAIL
+
+# CLONE is the snapshot of this checkout that the installer runs from. The
+# installer records whether its clone has changes, so a checkout that other
+# work changes during the run would make two runs of a case record different
+# versions.
+CLONE=$TMP/clone
+if ! { mkdir "$CLONE" &&
+  cp -R "$SOURCE/bin" "$SOURCE/scripts" "$SOURCE/seed" "$SOURCE/seed-sources" \
+    "$SOURCE/conventions" "$SOURCE/.gitattributes" "$CLONE/" &&
+  git -c init.defaultBranch=main init -q "$CLONE" && git -C "$CLONE" add -A &&
+  git -C "$CLONE" -c commit.gpgsign=false commit -q -m snapshot; }; then
+  echo "test-installer.sh: cannot make the snapshot of $SOURCE in $CLONE" >&2
+  exit 1
+fi
+INSTALLER=$CLONE/bin/code-conventions
 
 PASSED=0
 FAILED=0
@@ -95,7 +113,7 @@ commit_all() {
   git -C "$1" add -A && git -C "$1" -c commit.gpgsign=false commit -q --allow-empty -m test
 }
 
-# make_clone DIR: copy what the installer needs of this repository into DIR,
+# make_clone DIR: copy what the installer needs of the snapshot into DIR,
 # which is not a git repository.
 make_clone() {
   mkdir -p "$1"
@@ -162,6 +180,18 @@ others_installed() {
 }
 
 recorded_hash() { sed -n "s|^owned \([0-9a-f]*\) $2\$|\1|p" "$1/$REC"; }
+# recorded_all DIR PATH...: every PATH has an owned line in DIR's record.
+recorded_all() {
+  _d=$1
+  shift
+  for _p in "$@"; do
+    grep -q " $_p\$" "$_d/$REC" || return 1
+  done
+}
+# owned_in_order RECORD: the owned lines of RECORD are in order of path.
+owned_in_order() { grep '^owned ' "$1" | sort -c -k 3; }
+# out_lacks_line -e PATTERN...: no line of the output matches a PATTERN.
+out_lacks_line() { ! grep "$@" "$OUT"; }
 not_recorded() { ! grep -q " $2\$" "$1/$REC"; }
 # tree_sum DIR: print a checksum of every file and link in DIR outside .git.
 # find hands each name to the checksum itself, so a name that holds a newline
@@ -253,7 +283,7 @@ check "3. ... and reported" out_has "keep     $RULES/web-apps/theming.md (no lon
 check "3. ... and not also as a file the installer never wrote" out_lacks "leave    $RULES/web-apps/theming.md"
 check "3. ... and the report says it is still recorded" out_has "Kept, though code-conventions no longer installs them, because they were edited"
 check "3. ... and it stays in the record" grep -q "^owned [0-9a-f]* $RULES/web-apps/theming.md\$" "$R2/$REC"
-check "3. ... and the record's owned lines stay in order of path" sh -c "grep '^owned ' '$R2/$REC' | sort -c -k 3"
+check "3. ... and the record's owned lines stay in order of path" owned_in_order "$R2/$REC"
 check "3. ... and its folder stays" test -d "$R2/$RULES/web-apps"
 
 # 4. An edited installed file is kept and reported, now and on the next run.
@@ -361,7 +391,8 @@ echo "A change not carried into the seed." >>"$C3/conventions/general/naming.md"
 before=$(tree_sum "$R")
 run_with "$C3/bin/code-conventions" "$R" "$R"
 check "8. a stale seed stops the run" rc_is 1
-check "8. ... and says why" out_has "the clone's seed is stale"
+check "8. ... and says why" out_has "the generator's check failed in the clone, for the reason above"
+check "8. ... and to regenerate the seed when the check says it is not current" out_has "If the check says that the seed is not current or that the sources are not valid, update the clone to a release, or run scripts/build-seed.sh there and commit seed/."
 check "8. ... with the generator's own words" out_has "seed/rules/code-conventions/general/naming.md is not current"
 check "8. ... and nothing is written" test "$(tree_sum "$R")" = "$before"
 run_with "$C3/bin/code-conventions" "$R" --dry-run "$R"
@@ -375,6 +406,15 @@ regenerate "$C3"
 echo "web-apps/extra.md always" >>"$C3/seed-sources/scopes.txt"
 run_with "$C3/bin/code-conventions" "$R" "$R"
 check "8. sources the generator finds not valid stop the run" rc_is 1
+check "8. ... and nothing is written" test ! -e "$R/.claude"
+# A check that fails for a reason outside the seed is not taken for a stale
+# seed.
+(cd "$R" && TMPDIR=$TMP/no-such-folder "$SH" "$INSTALLER" "$R") </dev/null >"$OUT" 2>&1
+RC=$?
+check "8. a generator's check that cannot make its temporary folder stops the run" rc_is 1
+check "8. ... with the generator's reason" out_has "cannot make a temporary folder"
+check "8. ... and says that the check failed, for that reason" out_has "the generator's check failed in the clone, for the reason above"
+check "8. ... and not that the seed is stale" out_lacks "seed is stale"
 check "8. ... and nothing is written" test ! -e "$R/.claude"
 
 # 9. An invalid or tampered record stops the run before anything is written or
@@ -686,10 +726,12 @@ if [ "$(id -u)" -ne 0 ]; then
   check "11. a clone whose rules folder cannot be listed is refused" out_has "cannot list the clone's seed/rules/code-conventions/"
   check "11. ... and nothing is written" test ! -e "$R/.claude"
 fi
-# Without git on the PATH, the run stops at once.
+# Without git on the PATH, the run stops at once. The shell under test is
+# linked too, so that the case runs under any shell.
 mkdir "$TMP/nogit"
-for t in sh dash cat sed awk find sort cmp wc ls mkdir cp rm rmdir mv readlink printf tr dirname; do
-  if p=$(command -v "$t") && [ -x "$p" ]; then ln -s "$p" "$TMP/nogit/$t"; fi
+for t in sh dash "$SH" cat sed awk find sort cmp wc ls mkdir cp rm rmdir mv readlink printf tr dirname; do
+  [ ! -e "$TMP/nogit/${t##*/}" ] || continue
+  if p=$(command -v "$t") && [ -x "$p" ]; then ln -s "$p" "$TMP/nogit/${t##*/}"; fi
 done
 (cd "$R" && PATH=$TMP/nogit "$SH" "$INSTALLER" "$R") </dev/null >"$OUT" 2>&1
 RC=$?
@@ -816,7 +858,7 @@ check "12. ... the link is kept and reported" out_has "keep     $RULES/old.md (n
 check "12. ... the link stays" test -L "$R/$RULES/old.md"
 check "12. ... the report says why" out_has "code-conventions never deletes one"
 check "12. ... and the record keeps its line" grep -q "^owned [0-9a-f]* $RULES/old.md\$" "$R/$REC"
-check "12. ... in order of path, among the shipped files" sh -c "grep '^owned ' '$R/$REC' | sort -c -k 3"
+check "12. ... in order of path, among the shipped files" owned_in_order "$R/$REC"
 check "12. ... and the file it leads to stays" grep -q '^A file of the project.$' "$R/keep.md"
 
 # A link at a rule file's own path.
@@ -1260,7 +1302,7 @@ check "26. ... and reported" out_has "keep     $RULES/web-apps/theming.md (its s
 check "26. ... an untracked file of it is kept" cmp -s "$CLONE/seed/rules/code-conventions/web-apps/testing.md" "$R/$RULES/web-apps/testing.md"
 check "26. ... and reported" out_has "keep     $RULES/web-apps/testing.md (its subject web-apps is left out; kept because git does not track it"
 check "26. ... the report says code-conventions no longer installs them" out_has "Kept, though code-conventions no longer installs them, because they were edited"
-check "26. ... both stay in the record" sh -c "grep -q ' $RULES/web-apps/theming.md\$' '$R/$REC' && grep -q ' $RULES/web-apps/testing.md\$' '$R/$REC'"
+check "26. ... both stay in the record" recorded_all "$R" "$RULES/web-apps/theming.md" "$RULES/web-apps/testing.md"
 check "26. ... which leaves the subject out" grep -q '^without web-apps$' "$R/$REC"
 check "26. ... and the other subjects stay installed" others_installed "$R" web-apps
 cp "$CLONE/seed/rules/code-conventions/web-apps/components.md" "$R/$RULES/web-apps/components.md"
@@ -1337,7 +1379,7 @@ check "26. ... announces it" out_has "new      subject web, installed by default
 check "26. ... names its rule that loads always" out_has "             web/always.md loads always"
 check "26. ... prints the globs of the other" out_has "             web/scoped.md loads for **/*.zz **/zz/**"
 check "26. ... reads only the front matter" out_lacks "not-a-glob"
-check "26. ... and lists only the new subject's rules" sh -c "! grep -e '^             general/' -e '^             databases/' -e '^             overview.md' -e '^             web-apps/' '$OUT'"
+check "26. ... and lists only the new subject's rules" out_lacks_line -e "^             general/" -e "^             databases/" -e "^             overview.md" -e "^             web-apps/"
 check "26. ... announces no subject already installed" out_lacks "new      subject databases"
 check "26. ... nor general" out_lacks "new      subject general"
 check "26. ... nor a subject left out" out_lacks "new      subject web-apps"
@@ -1356,7 +1398,7 @@ before=$(tree_sum "$R")
 run_with "$C11/bin/code-conventions" "$R" --dry-run "$R"
 check "26. --dry-run with web-apps installed: a new subject web is still announced" out_has "new      subject web, installed by default"
 check "26. ... with its own rules" out_has "             web/always.md loads always"
-check "26. ... and no rule of web-apps" sh -c "! grep '^             web-apps/' '$OUT'"
+check "26. ... and no rule of web-apps" out_lacks_line -e "^             web-apps/"
 check "26. ... and web-apps is not announced" out_lacks "new      subject web-apps"
 check "26. ... and changes nothing" test "$(tree_sum "$R")" = "$before"
 run_with "$C11/bin/code-conventions" "$R" --without web "$R"
@@ -1427,10 +1469,13 @@ standin() {
   } >"$TMP/standin-$1/$1"
   chmod +x "$TMP/standin-$1/$1"
 }
-# run_standin TOOL DIR: run the newer version in DIR with the stand-in for
-# TOOL first on the PATH.
+# run_standin TOOL DIR [ARGS...]: run the newer version in DIR, with ARGS,
+# with the stand-in for TOOL first on the PATH.
 run_standin() {
-  (cd "$2" && PATH="$TMP/standin-$1:$PATH" "$SH" "$C13/bin/code-conventions" "$2") </dev/null >"$OUT" 2>&1
+  _tool=$1
+  _dir=$2
+  shift 2
+  (cd "$_dir" && PATH="$TMP/standin-$_tool:$PATH" "$SH" "$C13/bin/code-conventions" "$@" "$_dir") </dev/null >"$OUT" 2>&1
   RC=$?
 }
 
@@ -1458,19 +1503,23 @@ for bits in 4750:-rwsr-x---:-rwxr-x--- 1755:-rwxr-xr-t:-rwxr-xr-x; do
   fi
 done
 
-# A file that is not writable is refused, not replaced.
+# A file that is not writable is refused, not replaced, before anything is
+# written: the guide, which the plan writes first, is not written either.
 if [ "$(id -u)" -eq 0 ]; then
   echo "SKIP: 27. a file that is not writable (running as root, who can write it anyway)"
 else
   installed_project readonly
+  rm "$R/$GUIDE"
   chmod 444 "$R/$NAMING"
+  before=$(tree_sum "$R")
+  run_with "$C13/bin/code-conventions" "$R" --dry-run "$R"
+  check "27. a file that is not writable: a dry run stops" rc_is 1
   run_with "$C13/bin/code-conventions" "$R" "$R"
-  check "27. a file that is not writable: the run stops" rc_is 1
-  check "27. ... and says why" out_has "cannot write $NAMING: it is not writable"
-  check "27. ... and that the record was not saved" out_has "the install record $REC was not saved"
+  check "27. ... and a run stops" rc_is 1
+  check "27. ... and says why" out_has "refusing to touch $NAMING: it is not writable, so code-conventions does not replace it; make it writable first. Nothing was written or deleted."
+  check "27. ... nothing is written, the file written before it neither" test "$(tree_sum "$R")" = "$before"
   check "27. ... the file is not replaced" naming_is_old "$R"
   check "27. ... and keeps its permissions" mode_is "$R/$NAMING" -r--r--r--
-  check "27. ... no temporary file is left" no_tmp_left "$R"
   check "27. ... and the record is unchanged" record_unchanged "$R"
   chmod 644 "$R/$NAMING"
 fi
@@ -1504,15 +1553,180 @@ run_standin ls-odd "$R"
 check "27. permissions that ls does not show plainly: the run stops" rc_is 1
 check "27. ... and says why" out_has "cannot write $NAMING: cannot read its permissions"
 check "27. ... and the file is left as it was" naming_is_old "$R"
-if [ "$(id -u)" -ne 0 ]; then
+# A folder the run would have to write in, but cannot, stops it before
+# anything is written: the folder of a file to update, the nearest folder
+# that exists of a file to write, and the folder of the record when the run
+# changes the record.
+if [ "$(id -u)" -eq 0 ]; then
+  echo "SKIP: 27. folders that are not writable (running as root, who can write them anyway)"
+else
   installed_project nofolder
+  rm "$R/$GUIDE"
+  before=$(tree_sum "$R")
   chmod 555 "$R/$RULES/general"
   run_with "$C13/bin/code-conventions" "$R" "$R"
   chmod 755 "$R/$RULES/general"
   check "27. a folder the temporary file cannot be made in: the run stops" rc_is 1
-  check "27. ... and says why" out_has "cannot write $NAMING: cannot create $NAMING.tmp"
-  check "27. ... and that the record was not saved" out_has "the install record $REC was not saved"
-  check "27. ... and the file is left as it was" naming_is_old "$R"
+  check "27. ... and says why" out_has "refusing to touch $NAMING: the folder $RULES/general cannot be written in or entered, and code-conventions must write in it to write this file; give the folder write and execute permission first. Nothing was written or deleted."
+  check "27. ... and nothing is written, the file written before it neither" test "$(tree_sum "$R")" = "$before"
+  R=$TMP/r27-noclaude
+  newrepo "$R"
+  mkdir "$R/.claude"
+  chmod 555 "$R/.claude"
+  run "$R" "$R"
+  chmod 755 "$R/.claude"
+  check "27. a first install whose .claude folder is not writable: the run stops" rc_is 1
+  check "27. ... and names the nearest folder that exists" out_has "refusing to touch $GUIDE: the folder .claude cannot be written in or entered, and code-conventions must write in it to write this file"
+  check "27. ... and nothing is written" test -z "$(ls -A "$R/.claude")"
+  installed_project norecord
+  before=$(tree_sum "$R")
+  chmod 555 "$R/.claude/code-conventions"
+  run_with "$C13/bin/code-conventions" "$R" "$R"
+  chmod 755 "$R/.claude/code-conventions"
+  check "27. an update whose record's folder is not writable: the run stops" rc_is 1
+  check "27. ... and says why" out_has "refusing to touch $REC: the folder .claude/code-conventions cannot be written in or entered, and code-conventions must write in it to save this file; give the folder write and execute permission first. Nothing was written or deleted."
+  check "27. ... and nothing is written" test "$(tree_sum "$R")" = "$before"
+  chmod 555 "$R/.claude/code-conventions"
+  run "$R" "$R"
+  chmod 755 "$R/.claude/code-conventions"
+  check "27. ... but a run that leaves the record as it is does not need that folder" rc_is 0
+  check "27. ... and changes nothing" test "$(tree_sum "$R")" = "$before"
+fi
+# A folder that can be written but not entered stops the run too.
+if [ "$(id -u)" -eq 0 ]; then
+  echo "SKIP: 27. a folder that cannot be entered (running as root, who can enter it anyway)"
+else
+  R=$TMP/r27-norules
+  newrepo "$R"
+  mkdir -p "$R/.claude/rules"
+  chmod 600 "$R/.claude/rules"
+  run "$R" "$R"
+  chmod 755 "$R/.claude/rules"
+  check "27. a first install whose .claude/rules can be written but not entered: the run stops" rc_is 1
+  check "27. ... and names the folder" out_has "the folder .claude/rules cannot be written in or entered, and code-conventions must write in it to write this file"
+  check "27. ... and the guide, which the plan writes first, is not written" test ! -e "$R/$GUIDE"
+  # A kept file does not change the record, so a run that keeps an edited
+  # file needs no writable folder for the record.
+  R=$TMP/r27-kept-locked
+  newrepo "$R"
+  run "$R" "$R"
+  echo "An edit of the project." >>"$R/$NAMING"
+  commit_all "$R"
+  before=$(tree_sum "$R")
+  chmod 555 "$R/.claude/code-conventions"
+  run "$R" "$R"
+  chmod 755 "$R/.claude/code-conventions"
+  check "27. a run that keeps an edited file, with the record's folder not writable: exits 0" rc_is 0
+  check "27. ... and changes nothing" test "$(tree_sum "$R")" = "$before"
+fi
+
+# Each step of saving the record that fails stops the run with the
+# installer's message, and leaves no temporary record of the run's own.
+# record_fails LABEL TOOL MATCH: the newer version, with TOOL failing on
+# MATCH, stops because the record was not saved.
+record_fails() {
+  installed_project "$2-record"
+  standin "$2" "$3"
+  run_standin "$2" "$R"
+  check "27. $1: the run stops" rc_is 1
+  check "27. ... and says why" out_has "the files were written, but the install record $REC was not saved. Run code-conventions again."
+  check "27. ... no temporary record is left" test ! -e "$R/$REC.tmp" -a ! -L "$R/$REC.tmp"
+  check "27. ... and the record is unchanged" record_unchanged "$R"
+}
+record_fails "a move of the temporary record that fails" mv "$REC.tmp"
+record_fails "a folder of the record that cannot be made" mkdir .claude/code-conventions
+
+# standin_after TOOL MATCH COMMAND ARG...: put a stand-in for TOOL in
+# $TMP/standin-TOOL, which runs the real TOOL, then runs COMMAND with its two
+# or three ARGs when an argument holds MATCH, and exits with the real TOOL's
+# status. It changes the project part way through a run. The stand-in's code
+# is fixed, and the tool, MATCH, COMMAND and the ARGs reach it through the
+# environment, so that no path is ever written into shell code, where a
+# quote in TMPDIR would break it.
+# shellcheck disable=SC2016 # the stand-in's own variables
+standin_after() {
+  CC_AFTER_REAL=$(command -v "$1") || return 1
+  CC_AFTER_MATCH=$2
+  CC_AFTER_CMD=$(command -v "$3") || return 1
+  shift 3
+  CC_AFTER_N=$#
+  CC_AFTER_1=$1
+  CC_AFTER_2=$2
+  CC_AFTER_3=${3-}
+  export CC_AFTER_REAL CC_AFTER_MATCH CC_AFTER_CMD CC_AFTER_N CC_AFTER_1 CC_AFTER_2 CC_AFTER_3
+  mkdir -p "$TMP/standin-${CC_AFTER_REAL##*/}"
+  {
+    echo '#!/bin/sh'
+    echo '"$CC_AFTER_REAL" "$@"'
+    echo 'rc=$?'
+    echo 'for a in "$@"; do'
+    echo '  case $a in'
+    echo '    *"$CC_AFTER_MATCH"*)'
+    echo '      if [ "$CC_AFTER_N" = 3 ]; then'
+    echo '        "$CC_AFTER_CMD" "$CC_AFTER_1" "$CC_AFTER_2" "$CC_AFTER_3"'
+    echo '      else'
+    echo '        "$CC_AFTER_CMD" "$CC_AFTER_1" "$CC_AFTER_2"'
+    echo '      fi'
+    echo '      ;;'
+    echo '  esac'
+    echo 'done'
+    echo 'exit $rc'
+  } >"$TMP/standin-${CC_AFTER_REAL##*/}/${CC_AFTER_REAL##*/}"
+  chmod +x "$TMP/standin-${CC_AFTER_REAL##*/}/${CC_AFTER_REAL##*/}"
+}
+echo "Mine." >"$TMP/mine.txt"
+# A file that appears at the temporary record's path during the run is
+# neither written into nor removed.
+installed_project appears-file
+standin_after mv "$NAMING.tmp" cp "$TMP/mine.txt" "$R/$REC.tmp"
+run_standin mv "$R"
+check "27. a file that appears at the temporary record's path during the run: the run stops" rc_is 1
+check "27. ... and says that the record was not saved" out_has "the install record $REC was not saved"
+check "27. ... and the file is left as it was" grep -q '^Mine\.$' "$R/$REC.tmp"
+check "27. ... and the record is unchanged" record_unchanged "$R"
+# A link that appears there is refused before the record is created, and
+# left as it is.
+installed_project appears-link
+echo "Outside." >"$TMP/outside-record.txt"
+standin_after mv "$NAMING.tmp" ln -s "$TMP/outside-record.txt" "$R/$REC.tmp"
+run_standin mv "$R"
+check "27. a link that appears at the temporary record's path during the run: the run stops" rc_is 1
+check "27. ... and says why" out_has "refusing to touch $REC.tmp: it is a symbolic link. Files before it may have been written, but the install record $REC was not saved."
+check "27. ... the link is left" test -L "$R/$REC.tmp"
+check "27. ... and nothing outside is touched" grep -q '^Outside\.$' "$TMP/outside-record.txt"
+check "27. ... and the record is unchanged" record_unchanged "$R"
+# A link to /dev/null that appears at the temporary path of a file to write
+# during the run is opened by the creation, which then refuses it, and is
+# left, because this run did not make it.
+installed_project appears-devnull
+rm "$R/$GUIDE"
+standin_after mv "$GUIDE.tmp" ln -s /dev/null "$R/$NAMING.tmp"
+run_standin mv "$R"
+check "27. a link to /dev/null that appears at a file's temporary path during the run: the run stops" rc_is 1
+check "27. ... and says why" out_has "refusing to touch $NAMING.tmp: it is a symbolic link. Files before it may have been written, but the install record $REC was not saved."
+check "27. ... the link is left" test -L "$R/$NAMING.tmp"
+check "27. ... and the file is not replaced" naming_is_old "$R"
+# A file or folder that stops being writable during the run is refused when
+# it is written, the plan's check notwithstanding.
+if [ "$(id -u)" -eq 0 ]; then
+  echo "SKIP: 27. a file or folder that stops being writable during the run (running as root)"
+else
+  installed_project locked-later
+  rm "$R/$GUIDE"
+  standin_after mv "$GUIDE.tmp" chmod 444 "$R/$NAMING"
+  run_standin mv "$R"
+  chmod 644 "$R/$NAMING"
+  check "27. a file that stops being writable during the run: the run stops" rc_is 1
+  check "27. ... and says why" out_has "cannot write $NAMING: it is not writable, so code-conventions does not replace it; make it writable first. Files before it may have been written"
+  check "27. ... and the file is not replaced" naming_is_old "$R"
+  installed_project folder-locked-later
+  rm "$R/$GUIDE"
+  standin_after mv "$GUIDE.tmp" chmod 555 "$R/$RULES/general"
+  run_standin mv "$R"
+  chmod 755 "$R/$RULES/general"
+  check "27. a folder that stops being writable during the run: the run stops" rc_is 1
+  check "27. ... and says why" out_has "cannot write $NAMING: cannot create $NAMING.tmp. Files before it may have been written"
+  check "27. ... and the file is not replaced" naming_is_old "$R"
 fi
 
 # A file the record owns at a temporary path is never removed to make way.
@@ -1687,9 +1901,9 @@ if [ "$(id -u)" -ne 0 ]; then
   chmod 555 "$R/.claude/code-conventions"
   run "$R" "$R"
   chmod 755 "$R/.claude/code-conventions"
-  check "30. a leftover that cannot be removed: the run stops" rc_is 1
-  check "30. ... and says why" out_has "cannot remove $REC.tmp, which an interrupted run left"
-  check "30. ... and that the record was not saved" out_has "the install record $REC was not saved"
+  check "30. a leftover in a folder that is not writable: the run stops" rc_is 1
+  check "30. ... and says why" out_has "refusing to touch $REC.tmp: the folder .claude/code-conventions cannot be written in or entered, and code-conventions must write in it to delete this file; give the folder write and execute permission first. Nothing was written or deleted."
+  check "30. ... and nothing is deleted" test -f "$R/$REC.tmp"
   R=$TMP/r30d
   newrepo "$R"
   run "$R" "$R"
@@ -1702,6 +1916,19 @@ if [ "$(id -u)" -ne 0 ]; then
   check "30. ... and says why" out_has "cannot list $RULES/general"
   check "30. ... and nothing is deleted" test -f "$R/$NAMING.tmp"
 fi
+# A removal of a leftover that fails all the same stops the run with the
+# installer's message.
+R=$TMP/r30e
+newrepo "$R"
+run "$R" "$R"
+commit_all "$R"
+echo "Part of a record." >"$R/$REC.tmp"
+standin rm "$REC.tmp"
+(cd "$R" && PATH="$TMP/standin-rm:$PATH" "$SH" "$INSTALLER" "$R") </dev/null >"$OUT" 2>&1
+RC=$?
+check "30. a leftover whose removal fails: the run stops" rc_is 1
+check "30. ... and says why" out_has "cannot remove $REC.tmp, which an interrupted run left"
+check "30. ... and that the record was not saved" out_has "the install record $REC was not saved"
 
 # 31. On a file system that ignores letter case, a file whose name differs
 # from a temporary path only by case is never taken for a leftover: the run
@@ -1750,6 +1977,36 @@ if [ -e "$TMP/case-probe/X" ]; then
 else
   echo "SKIP: 31. names that differ only by case (this file system tells case apart)"
 fi
+
+# 32. A file to delete in a folder that is not writable stops the run before
+# anything is written, and a deletion, or the removal of the folder it
+# empties, that fails all the same stops it with the installer's message.
+if [ "$(id -u)" -eq 0 ]; then
+  echo "SKIP: 32. a folder that is not writable (running as root, who can write it anyway)"
+else
+  installed_project delete-locked
+  before=$(tree_sum "$R")
+  chmod 555 "$R/$RULES/databases"
+  run_with "$C13/bin/code-conventions" "$R" --without databases "$R"
+  chmod 755 "$R/$RULES/databases"
+  check "32. a file to delete in a folder that is not writable: the run stops" rc_is 1
+  check "32. ... and says why" out_has "refusing to touch $RULES/databases/queries.md: the folder $RULES/databases cannot be written in or entered, and code-conventions must write in it to delete this file; give the folder write and execute permission first. Nothing was written or deleted."
+  check "32. ... and nothing is written, the file updated before it neither" test "$(tree_sum "$R")" = "$before"
+fi
+installed_project delete-fails
+standin rm "$RULES/databases/queries.md"
+run_standin rm "$R" --without databases
+check "32. a deletion that fails: the run stops" rc_is 1
+check "32. ... and says why" out_has "cannot delete $RULES/databases/queries.md. Files before it may have been written, but the install record $REC was not saved."
+check "32. ... the file is still there" test -f "$R/$RULES/databases/queries.md"
+check "32. ... and the record is unchanged" record_unchanged "$R"
+installed_project rmdir-fails
+standin rmdir "$RULES/databases"
+run_standin rmdir "$R" --without databases
+check "32. a removal of the emptied folder that fails: the run stops" rc_is 1
+check "32. ... and says why" out_has "cannot remove $RULES/databases, the folder that deleting $RULES/databases/queries.md left empty. Files before it may have been written, but the install record $REC was not saved."
+check "32. ... the file is deleted" test ! -e "$R/$RULES/databases/queries.md"
+check "32. ... and the record is unchanged" record_unchanged "$R"
 
 echo
 echo "$PASSED passed, $FAILED failed (installer run with $SH)."

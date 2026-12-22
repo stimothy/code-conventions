@@ -17,8 +17,9 @@
 # the subjects that a project leaves out, with the record's without lines. It
 # replaces a file it updates whole, through a temporary file, gives Git's
 # reason when Git refuses the project, advises a terminal only for a file it
-# would ask about, and removes the temporary files of an interrupted run. A
-# fix to one copy has to be carried to the other by hand.
+# would ask about, removes the temporary files of an interrupted run, and
+# refuses a file or folder it cannot write before it writes anything. A fix
+# to one copy has to be carried to the other by hand.
 #
 # Exit status: 0 on success, 1 when it refuses or fails, and 2 for a usage
 # error.
@@ -52,11 +53,10 @@ REC_TMP=$REC$TMP_SUFFIX
 # A name the installer acts on holds only these characters.
 NAME_CHARS='A-Za-z0-9._-'
 REPLY=
-# APPLIED is 1 once files may have been written; TMP_MADE is 1 while the
-# temporary record this run created exists, and PUT_TMP names the temporary
-# file of an installed file while this run's exists.
+# APPLIED is 1 once files may have been written. PUT_TMP names the temporary
+# file that this run created, of an installed file or of the record, while it
+# exists, so that the run never removes one it did not create.
 APPLIED=0
-TMP_MADE=0
 PUT_TMP=
 
 say() { printf '%s\n' "$*"; }
@@ -196,8 +196,12 @@ check_seed() {
   if _out=$(sh "$C/scripts/build-seed.sh" --check </dev/null 2>&1); then
     return 0
   fi
+  # The check can fail for a reason outside the seed too, such as a temporary
+  # folder it cannot make, so the message gives the advice to regenerate for
+  # a check that says the seed is not current or the sources are not valid,
+  # and otherwise says to remedy what the check reports.
   printf '%s\n' "$_out" | sed 's/^/  | /' >&2
-  die "the clone's seed is stale or its sources are not valid, so it is not installed. Nothing was written or deleted. Update the clone to a release, or run scripts/build-seed.sh there and commit seed/, and run code-conventions again."
+  die "the generator's check failed in the clone, for the reason above, so nothing is installed from it. Nothing was written or deleted. If the check says that the seed is not current or that the sources are not valid, update the clone to a release, or run scripts/build-seed.sh there and commit seed/. Otherwise remedy what it reports. Then run code-conventions again."
 }
 
 # shipped_file FILE: stop unless FILE in the clone is a regular file.
@@ -373,7 +377,6 @@ check_target() {
 # unsafe PATH REASON: stop, because PATH cannot be written or deleted safely.
 unsafe() {
   if [ "$APPLIED" = 1 ]; then
-    if [ "$TMP_MADE" = 1 ]; then rm -f -- "$T/$REC_TMP"; fi
     # Best effort: the message below matters more than the cleanup, and the
     # next run removes a temporary file left here as a leftover.
     if [ -n "$PUT_TMP" ]; then rm -f -- "$PUT_TMP" || :; fi
@@ -445,10 +448,56 @@ check_shipped_folders() {
   done
 }
 
+# nearest_folder PATH: set REPLY to the nearest folder above PATH in T that
+# exists, as a path in T, or empty for T itself. check_folders has proven
+# each folder on the way that exists a real one.
+nearest_folder() {
+  REPLY=$1
+  while :; do
+    case $REPLY in
+      */*) REPLY=${REPLY%/*} ;;
+      *)
+        REPLY=
+        return 0
+        ;;
+    esac
+    [ ! -d "$T/$REPLY" ] || return 0
+  done
+}
+
+# check_writable PATH VERB: stop unless the run can VERB PATH, which is
+# write, save or delete, so that a run that would stop part way through for
+# a file or folder it cannot write stops before it writes anything. A file
+# to write must be writable when it exists, because it is never replaced
+# otherwise. The record is saved whatever its permissions. The nearest folder
+# of PATH that exists must be writable and can be entered, because a file is
+# written through a temporary file beside it, a missing folder is made in
+# it, and a file is deleted from it. A file to delete is checked only through
+# its folder, so one locked by a flag or an access control list still stops
+# the run at the deletion. To root, nearly everything is writable, so this rarely
+# stops a run as root.
+check_writable() {
+  if [ "$2" = write ] && [ -e "$T/$1" ] && [ ! -w "$T/$1" ]; then
+    unsafe "$1" "it is not writable, so code-conventions does not replace it; make it writable first"
+  fi
+  nearest_folder "$1"
+  if [ ! -w "$T/$REPLY" ] || [ ! -x "$T/$REPLY" ]; then
+    unsafe "$1" "the folder ${REPLY:-$T} cannot be written in or entered, and code-conventions must write in it to $2 this file; give the folder write and execute permission first"
+  fi
+  return 0
+}
+
+# record_current: succeed when the record in T already holds RECORD, so that
+# saving it would change nothing.
+record_current() {
+  [ -f "$T/$REC" ] && printf '%s' "$RECORD" | cmp -s - "$T/$REC"
+}
+
 # check_plan ACTIONS NEW-ACTIONS: stop unless every path whose action is one
-# of ACTIONS (a space-separated list) can be written or deleted safely, and
-# every path whose action is one of NEW-ACTIONS is still missing, so that a
-# file that appeared since the plan was made is never overwritten.
+# of ACTIONS (a space-separated list) can be written or deleted safely and
+# can be written or deleted at all, the record too when this plan changes it,
+# and every path whose action is one of NEW-ACTIONS is still missing, so that
+# a file that appeared since the plan was made is never overwritten.
 check_plan() {
   _acts=" $1 "
   _new=" $2 "
@@ -461,7 +510,13 @@ check_plan() {
   set +f
   for _line in "$@"; do
     case $_acts in
-      *" ${_line%% *} "*) check_dest "${_line##* }" ;;
+      *" ${_line%% *} "*)
+        check_dest "${_line##* }"
+        case ${_line%% *} in
+          write | update | overwrite) check_writable "${_line##* }" write ;;
+          *) check_writable "${_line##* }" delete ;;
+        esac
+        ;;
     esac
     # A file is written through its temporary file, which must be missing
     # or a leftover that this run removes first. A file the record owns
@@ -482,6 +537,11 @@ check_plan() {
         ;;
     esac
   done
+  # The record is saved after the files, so a folder that would refuse it is
+  # found now too. A plan made before the questions are answered builds the
+  # record as if every file asked about were kept.
+  build_record
+  record_current || check_writable "$REC" save
 }
 
 # hash FILE: set REPLY to the git hash of FILE's bytes, computed in T.
@@ -1147,7 +1207,9 @@ mode_of() {
 # at all. The copy goes to a temporary file beside PATH, which is then moved
 # over it, so that a copy that fails leaves PATH as it was, and a hard link
 # to PATH made elsewhere keeps its content. PATH keeps its permissions, and a
-# PATH that is not writable is refused, not replaced.
+# PATH that is not writable is refused, not replaced: check_plan has refused
+# it before anything was written, and this refuses it again for a project
+# that changed during the run.
 put_file() {
   _dst=$T/$2
   # PATH is a path this version ships, so list_shipped has proven it plain
@@ -1163,12 +1225,17 @@ put_file() {
     _mode=$REPLY
   fi
   mkdir -p -- "$T/${2%/*}" || write_failed "cannot write $2: cannot create its folder"
-  # The temporary file is created anew and exclusively, so the write fails
-  # rather than going into or through anything already there, a symbolic
-  # link above all. check_plan has proven it missing or removed.
+  # The temporary file is created anew and exclusively, so the creation
+  # fails on a regular file, a folder, and a symbolic link to any of them or
+  # to nothing. The shell still opens anything else that is not a regular
+  # file, such as a FIFO or /dev/null, or a link to one, without writing to
+  # it, so the check right after the creation refuses those. check_plan has
+  # proven the path missing or removed, so any of these appeared during the
+  # run. The file is marked in PUT_TMP as this run's own only after that
+  # check, so that a refusal leaves what the run opened but did not make.
   (set -C && : >"$_tmp") || write_failed "cannot write $2: cannot create $2$TMP_SUFFIX"
-  PUT_TMP=$_tmp
   check_dest "$2$TMP_SUFFIX"
+  PUT_TMP=$_tmp
   cp -- "$1" "$_tmp" || write_failed "cannot write $2: the copy failed"
   if [ -n "$_mode" ]; then
     chmod -- "$_mode" "$_tmp" || write_failed "cannot write $2: cannot give the new copy the file's permissions"
@@ -1182,14 +1249,14 @@ put_file() {
 
 # remove_file PATH: delete PATH in T, and then its folder, such as the folder
 # of a subject that is gone, when that is now empty. check_plan has proven
-# the folder a real one inside the installed folders.
+# the folder a real one inside the installed folders, and writable.
 remove_file() {
-  rm -f -- "$T/$1"
+  rm -f -- "$T/$1" || write_failed "cannot delete $1"
   _dir=${1%/*}
   # A folder that cannot be listed counts as not empty, and is kept.
   _entries=$(ls -A -- "$T/$_dir") || _entries=unknown
   if [ -z "$_entries" ]; then
-    rmdir -- "$T/$_dir"
+    rmdir -- "$T/$_dir" || write_failed "cannot remove $_dir, the folder that deleting $1 left empty"
   fi
 }
 
@@ -1216,28 +1283,60 @@ apply_plan() {
   done
 }
 
-write_record() {
-  if [ -f "$T/$REC" ] && printf '%s' "$RECORD" | cmp -s - "$T/$REC"; then
-    return 0
-  fi
-  mkdir -p -- "$T/${REC%/*}"
-  check_dest "$REC_TMP"
-  # Replace the record whole, so that a failed save leaves the old one. The
-  # temporary record is created anew and exclusively, so the write fails
-  # rather than going into a file that is already there.
-  rm -f -- "$T/$REC_TMP"
-  if (set -C && printf '%s' "$RECORD" >"$T/$REC_TMP"); then
-    TMP_MADE=1
-    # Check the record's destination again right before the save.
-    check_dest "$REC"
-    if mv -f -- "$T/$REC_TMP" "$T/$REC"; then
-      TMP_MADE=0
-      RECORD_WRITTEN=1
-      return 0
-    fi
-  fi
-  rm -f -- "$T/$REC_TMP"
+# record_failed: stop, because the record could not be saved, after removing
+# the temporary record when this run created it.
+record_failed() {
+  # Best effort, as in unsafe.
+  if [ -n "$PUT_TMP" ]; then rm -f -- "$PUT_TMP" || :; fi
   die "the files were written, but the install record $REC was not saved. Run code-conventions again."
+}
+
+# write_record: save RECORD as the record in T, when it differs, whole or not
+# at all, through the temporary record, as put_file writes a file.
+write_record() {
+  if record_current; then return 0; fi
+  mkdir -p -- "$T/${REC%/*}" || record_failed
+  # The plan has removed a leftover temporary record, so anything there now
+  # appeared during the run. This check refuses a link or anything but a
+  # regular file that is already there, a FIFO too, at whose open the run
+  # would otherwise wait.
+  check_dest "$REC_TMP"
+  # The temporary record is created anew and exclusively, and the record is
+  # written through the descriptor of that one open, never by its path, so
+  # that nothing swapped in at the path is written through. The creation
+  # fails on a regular file, a folder, and a link to any of them or to
+  # nothing (status 3), and nothing is removed then. The shell still opens a
+  # link to anything else that is not a regular file, such as /dev/null, or
+  # such a thing itself, without writing to it; that is refused (status 4)
+  # and left, because this run did not make it. A FIFO that appears between
+  # the check above and the open still makes the run wait there. Only a file
+  # this run made is marked in PUT_TMP, before anything can remove it.
+  _rc=0
+  (
+    set -C
+    command exec 3>"$T/$REC_TMP" || exit 3
+    { [ -f "$T/$REC_TMP" ] && [ ! -L "$T/$REC_TMP" ]; } || exit 4
+    printf '%s' "$RECORD" >&3 || exit 1
+  ) || _rc=$?
+  case $_rc in
+    0) ;;
+    3) record_failed ;;
+    4)
+      check_dest "$REC_TMP"
+      record_failed
+      ;;
+    *)
+      PUT_TMP=$T/$REC_TMP
+      record_failed
+      ;;
+  esac
+  PUT_TMP=$T/$REC_TMP
+  # Check both paths again right before the save.
+  check_dest "$REC_TMP"
+  check_dest "$REC"
+  mv -f -- "$T/$REC_TMP" "$T/$REC" || record_failed
+  PUT_TMP=
+  RECORD_WRITTEN=1
 }
 
 print_report() {
