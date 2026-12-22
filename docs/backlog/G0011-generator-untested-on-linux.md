@@ -11,7 +11,7 @@ createdAt: 2026-12-21T23:46:43Z
 
 ## Impact
 
-A person who runs `scripts/build-seed.sh` on Linux, and any CI job that the Commander adds under Q0005, uses `awk`, `find` and a shell that the generator has never run with. A difference between builds could make the check fail wrongly, or pass when it should not.
+A person who runs `scripts/build-seed.sh` on Linux, and the CI jobs that [D0041](../decisions/2026-12-22.md#d0041-checks-for-the-generator-and-the-installer) decided, uses `awk`, `find` and a shell that the generator has never run with. A difference between builds could make the check fail wrongly, or pass when it should not.
 
 ## Details
 
@@ -21,4 +21,4 @@ The installer `bin/code-conventions` and its test `scripts/test-installer.sh` ha
 
 ## Proposed fix
 
-Run `sh scripts/test-build-seed.sh` on a Linux machine with at least `mawk` and `gawk`, and run it again with `BUILD_SEED_TEST_SHELL=dash dash scripts/test-build-seed.sh`, which also runs the generator under `dash`. Run `sh scripts/test-installer.sh` and `CODE_CONVENTIONS_TEST_SHELL=dash dash scripts/test-installer.sh` there too. A CI job on a GitHub runner would do it on every pull request, which is the Commander's to decide under Q0005.
+Run `sh scripts/test-build-seed.sh` on a Linux machine with at least `mawk` and `gawk`, and run it again with `BUILD_SEED_TEST_SHELL=dash dash scripts/test-build-seed.sh`, which also runs the generator under `dash`. Run `sh scripts/test-installer.sh` and `CODE_CONVENTIONS_TEST_SHELL=dash dash scripts/test-installer.sh` there too. The CI job on a GitHub runner that [D0041](../decisions/2026-12-22.md#d0041-checks-for-the-generator-and-the-installer) decided will do it on every pull request, with the builds of those tools that the runner has.

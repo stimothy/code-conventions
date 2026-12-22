@@ -3,7 +3,7 @@ id: "0006"
 title: Installer
 description: "How the code-conventions command installs the rule files into a project and updates them there: what it writes, the install record, how a re-run decides for each file, the subjects a project leaves out, its refusals and safety limits, how it is tested, and where it departs from the War Table's installer."
 createdAt: 2026-12-22T00:04:41Z
-updatedAt: 2026-12-22T03:51:18Z
+updatedAt: 2026-12-22T06:11:21Z
 ---
 
 # Installer
@@ -191,7 +191,7 @@ It covers a first install, a second run that changes nothing, an update after a 
 
 It does not cover asking on a terminal, or a change to the project while the installer waits for an answer or between its plan and its writes, because it runs with no terminal. It does not cover a project whose Git converts line endings on checkout, apart from a record with carriage returns. Whether it runs on a file system that ignores case depends on the computer it runs on.
 
-It runs under `sh` with `sh scripts/test-installer.sh`, and under `dash` with `CODE_CONVENTIONS_TEST_SHELL=dash dash scripts/test-installer.sh`. No workflow runs it yet. Whether one should is the Commander's to decide in the open question Q0005, so until then it runs locally, as [CLAUDE.md](../../CLAUDE.md) says.
+It runs under `sh` with `sh scripts/test-installer.sh`, and under `dash` with `CODE_CONVENTIONS_TEST_SHELL=dash dash scripts/test-installer.sh`. No workflow runs it yet. The Commander decided in [D0041](../decisions/2026-12-22.md#d0041-checks-for-the-generator-and-the-installer) that a job that is not required will run it on every pull request, and until that change merges it runs locally, as [CLAUDE.md](../../CLAUDE.md) says.
 
 ## What this rests on
 

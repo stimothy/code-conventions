@@ -18,4 +18,3 @@ A question's priority says how urgently it needs an answer, and the priorities a
 
 | ID | Area | Question | Rank | Priority | Raised By | Created At |
 | --- | --- | --- | --- | --- | --- | --- |
-| [Q0005](questions/Q0005-checks-for-the-generator-and-the-installer.md) | Checks | Does a new workflow job run the generator's check and the installer's test on every pull request, is it required, and does `shellcheck` run too? | R1 | P3 | Scout | 2026-12-21T22:03:57Z |

@@ -19,4 +19,4 @@ A guard of the generator or the installer can lose its test case, or be added wi
 
 ## Proposed fix
 
-A script that applies a list of removals one at a time to a throwaway copy and reports each one that no case catches would make the rule mechanical. Whether it then runs as a check in CI is the Commander's to decide, with question Q0005.
+A script that applies a list of removals one at a time to a throwaway copy and reports each one that no case catches would make the rule mechanical. Whether it then runs as a check in CI is the Commander's to decide.
