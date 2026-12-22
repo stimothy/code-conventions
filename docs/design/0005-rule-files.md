@@ -3,7 +3,7 @@ id: "0005"
 title: Rule files
 description: "How the conventions become Claude Code rule files in a committed seed/: the scope list and where each convention loads, the generator and its check, and what keeps the seed current."
 createdAt: 2026-12-21T22:41:14Z
-updatedAt: 2026-12-22T07:26:49Z
+updatedAt: 2026-12-22T07:30:46Z
 ---
 
 # Rule files
@@ -57,6 +57,7 @@ Each convention loads in one of three ways, decided rule by rule and not by its 
 | `general/design-principles.md` | Always | |
 | `general/directories.md` | Always | |
 | `general/formatting-and-linting.md` | Always | |
+| `general/frameworks.md` | Always | |
 | `general/naming.md` | Always | |
 | `general/testing.md` | Always | |
 | The pointer rule, `overview.md` | Always | |
@@ -70,7 +71,7 @@ Each convention loads in one of three ways, decided rule by rule and not by its 
 | `web-apps/testing.md` | For one kind of file | Test files of JavaScript and TypeScript, `__tests__` folders, and component files |
 | `web-apps/theming.md` | For one kind of file | Stylesheets, component files, theme files and folders, the Tailwind configuration, HTML, and server-side templates |
 
-The scope list holds the exact globs. Every glob starts with `**/`, so it matches in the packages of a monorepo as well as at the root. The rules that load always come to about 25,200 characters, roughly 6,100 tokens, in every session.
+The scope list holds the exact globs. Every glob starts with `**/`, so it matches in the packages of a monorepo as well as at the root. The rules that load always come to about 27,500 characters, roughly 6,600 tokens, in every session.
 
 The working rules of testing load always, because which tests to write is decided before a test file exists. The structure of a test loads for every source file and not for test files only, because an agent working test-first writes a new test file before a rule scoped to test files could arrive, and because some languages keep tests inside source files. The database convention loads for every source file, because a query can be written in any of them, including the controllers it is meant to keep queries out of. A project without a database is meant to leave that subject out when it installs, which a later change to the installer is to offer ([D0034](../decisions/2026-12-21.md#d0034-a-project-leaves-subjects-out)). Theming also loads for the templates of a web app rendered on the server, such as Blade, Razor, ERB, Twig, Jinja and Handlebars, because its light, dark and color-blind themes hold in every web app ([D0045](../decisions/2026-12-22.md#d0045-web-app-scope-linter-setup-and-file-names)). Components and web-app Testing do not, because they hold only in React, Angular and similar frameworks.
 
