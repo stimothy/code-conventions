@@ -20,3 +20,5 @@ jobs:
           node-version: 24
       - run: npm ci --ignore-scripts
       - run: npm run lint:md
+      # A stale seed fails this required job, so it cannot merge (D0041).
+      - run: sh scripts/build-seed.sh --check

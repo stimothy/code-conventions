@@ -1,0 +1,46 @@
+name: Scripts
+
+# Neither job is a required check: GitHub reports a failure and does not block
+# the merge on it (D0041). The required seed check runs in the Markdown lint job.
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: generator and installer
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check that the seed is current
+        run: sh scripts/build-seed.sh --check
+
+      - name: Test the generator
+        run: sh scripts/test-build-seed.sh
+
+      - name: Test the installer end to end
+        run: sh scripts/test-installer.sh
+
+  shellcheck:
+    name: shellcheck
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Lint the shell scripts
+        run: shellcheck bin/code-conventions scripts/*.sh

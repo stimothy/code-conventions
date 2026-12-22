@@ -3,7 +3,7 @@ id: "0001"
 title: Architecture
 description: "What the project is, the parts it is made of and how a convention gets from the Commander's words into a release. Start here."
 createdAt: 2026-12-21T05:09:05Z
-updatedAt: 2026-12-22T03:13:50Z
+updatedAt: 2026-12-22T06:51:28Z
 ---
 
 # Architecture
@@ -17,7 +17,7 @@ This repository holds the code conventions that the Commander, its maintainer, u
 - **The installer**, `bin/code-conventions`, copies the rule files and a guide for the project from `seed/` into a project's `.claude/`, records what it installed, and updates them when it runs again. `scripts/test-installer.sh` tests it. [Installer](0006-installer.md) describes it.
 - **The records** in `docs/` hold how this repository works, what was decided, including the Commander's words behind each convention, and what is open. The [docs index](../README.md) lists them.
 - **The instructions** in [CLAUDE.md](../../CLAUDE.md) tell AI agents how to work here. [CONTRIBUTING.md](../../CONTRIBUTING.md) does the same for people from outside.
-- **The checks** guard every pull request. [Markdown linting](0002-markdown-linting.md) covers the formatting, and [Pull request checks](0003-pull-request-checks.md) covers the whole path to the merge.
+- **The checks** guard every pull request. The required ones lint the Markdown, check that the seed is current and check the release label. Two more, which are not required, test the generator and the installer and run ShellCheck over the scripts. [Markdown linting](0002-markdown-linting.md) covers the formatting, and [Pull request checks](0003-pull-request-checks.md) covers every check and the whole path to the merge.
 - **The releases** turn merged changes into numbered versions. [Releases](0004-releases.md) describes them.
 
 The folders are flat so that nobody has to settle whether a subject is a framework or a tool before filing a convention. The index names the kind of each subject instead.
