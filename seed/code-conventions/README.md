@@ -56,7 +56,7 @@ If the project's Git converts line endings when it checks files out, the install
 
 ## Markdown lint
 
-The rule files keep each paragraph on one line, so a Markdown linter with default settings reports them, such as for line length. Leave `.claude/rules/code-conventions/` out of the project's Markdown lint, because the next update would replace any fix made there.
+The installed files keep each paragraph on one line, so a Markdown linter with default settings reports them, such as for line length. Leave both installed folders, `.claude/rules/code-conventions/` and `.claude/code-conventions/`, out of the project's Markdown lint, because the next update would replace any fix made there, or keep the fixed file and report it as edited.
 
 ## Removing the conventions
 
