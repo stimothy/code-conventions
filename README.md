@@ -12,17 +12,21 @@ Start from the [index of topics](conventions/README.md#index). Read the general 
 
 ## Using the conventions in a project
 
-The conventions are also generated as [Claude Code](https://code.claude.com/docs/en/memory#organize-rules-with-clauderules) rule files in `seed/rules/code-conventions/`, so that agents working in another project follow them. Some of these rules load in every session, and the others only when a matching file is read or edited. An installer that puts them into a project's `.claude/` is still to come. Until then, copy the folder into the project by hand, from the top of this repository. First check that the rule files match the conventions, then copy them:
+The conventions are also generated as [Claude Code](https://code.claude.com/docs/en/memory#organize-rules-with-clauderules) rule files in `seed/rules/code-conventions/`, so that agents working in another project follow them. Some of these rules load in every session, and the others only when a matching file is read or edited. The installer, `bin/code-conventions`, puts them into a project's `.claude/` and keeps them up to date there. It needs only Git and a POSIX shell, and it installs nothing outside the project.
+
+Clone this repository once. Then run the installer at the top of the project's Git work tree, or give the project's path:
 
 ```sh
-scripts/build-seed.sh --check
-mkdir -p <project>/.claude/rules
-cp -R seed/rules/code-conventions <project>/.claude/rules/
+git clone https://github.com/stimothy/code-conventions.git
+code-conventions/bin/code-conventions --dry-run <project>
+code-conventions/bin/code-conventions <project>
 ```
 
-To update a project, delete its old `<project>/.claude/rules/code-conventions` folder before copying again, because `cp -R` merges into the old folder and would keep a rule file that was since removed. Save any change made to that folder first.
+`--dry-run` prints what the installer would do and writes nothing. A run writes the rule files into `.claude/rules/code-conventions/`, and a guide for the project and an install record into `.claude/code-conventions/`. Commit them in the project. The guide explains what was installed, how a project departs from a convention in a rule file of its own, and how to remove the conventions by hand.
 
-[Rule files](docs/design/0005-rule-files.md) explains how the files are generated and where each convention loads.
+To update a project, run `git pull` in the clone and run the installer again. It updates each file that is unchanged since it was installed, deletes a file that the new version no longer ships when it is unchanged and Git tracks it, and keeps and reports a file that was edited. A clone checked out at a release tag installs that release. If the conventions were copied into the project by hand before, the first run adopts the files that are identical and keeps and reports the others, so the simplest start is to delete the copied folder first.
+
+[Rule files](docs/design/0005-rule-files.md) explains how the files are generated and where each convention loads, and [Installer](docs/design/0006-installer.md) explains how the installer decides each file and what it refuses.
 
 ## Finding your way around
 
