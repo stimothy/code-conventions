@@ -19,6 +19,7 @@ define source-files **/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,vue,svelte,astro,php,py,
 general/architecture.md always
 general/design-principles.md always
 general/directories.md always
+general/formatting-and-linting.md always
 general/naming.md always
 general/testing.md always
 
