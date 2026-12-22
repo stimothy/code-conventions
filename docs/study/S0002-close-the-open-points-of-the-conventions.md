@@ -515,7 +515,7 @@ The work is split into 21 changes, numbered so that the records can name them. C
 
 ### Ready to build
 
-The Commander answered Q0011 in [D0059](../decisions/2026-12-22.md#d0059-rules-of-the-three-drafts) and accepted each rule the Quartermaster suggested, without editing the drafts. Changes 8, 10 and 11 write the drafts in with those rules, and each names in its pull request the sentences the drafts mark as the writer's reading or the writer's reason, which stay the Commander's to change. Change 21 comes from [D0060](../decisions/2026-12-22.md#d0060-six-points-the-key-decisions-left-open).
+The Commander answered Q0011 in [D0059](../decisions/2026-12-22.md#d0059-rules-of-the-three-drafts) and accepted each rule the Quartermaster suggested, and confirmed the drafts as they are written, the sentences marked as the writer's reading or the writer's reason included. Changes 8, 10 and 11 write the drafts in with those rules and remove the markers. Change 21 comes from [D0060](../decisions/2026-12-22.md#d0060-six-points-the-key-decisions-left-open).
 
 - **8. Add the error-handling convention.** New `general/error-handling.md` with its index row and a `@source-files` line, answer 1, with E1 to E5. Title `feat: add the error-handling convention`, label `release:minor`.
 - **10. Give every kind of member a place in a file.** `general/file-layout.md`, answer 8, with the import groups and F1 to F7. Change 19, which also touched File layout's section on imports, has merged. Breaking. Closes G0004. Title `feat: give every kind of member a place in a file`, label `release:minor`.
