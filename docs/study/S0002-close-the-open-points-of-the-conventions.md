@@ -3,14 +3,14 @@ id: "S0002"
 title: Close the open points of the conventions
 description: "How the 27 open points that a review of the conventions found are answered and written into the conventions: the answers already given, suggested answers to twelve key decisions, drafts for the Commander to edit, the release label of each point, and the split into small changes."
 createdAt: 2026-12-22T06:27:18Z
-updatedAt: 2026-12-22T06:45:47Z
+updatedAt: 2026-12-22T06:51:48Z
 ---
 
 # Close the open points of the conventions
 
 ## Request
 
-`conventions/` is this repository's product: the code conventions that the Commander's projects share, installed into those projects as Claude Code rule files. The Commander asked for a review of the conventions "for things that are missing/contradictory/etc". A Proofmaster made the review and an Assayer validated it. It is logged as the gaps [G0001](../backlog/G0001-layers-and-boundaries-in-architecture.md) to [G0008](../backlog/G0008-topics-with-no-convention.md), which hold 25 open points, and two smaller gaps found along the way, [G0009](../backlog/G0009-frontend-test-example-uses-a-backend-domain-object.md) and [G0010](../backlog/G0010-subjects-that-depend-on-each-other.md).
+`conventions/` is this repository's product: the code conventions that the Commander's projects share, installed into those projects as Claude Code rule files. The Commander asked for a review of the conventions "for things that are missing/contradictory/etc". A Proofmaster made the review and an Assayer validated it. It is logged as the gaps [G0001](../backlog/G0001-layers-and-boundaries-in-architecture.md) to [G0008](../backlog/G0008-topics-with-no-convention.md), which hold 25 open points, and two smaller gaps found along the way, G0009 and [G0010](../backlog/G0010-subjects-that-depend-on-each-other.md).
 
 The goal is that two agents who follow the conventions make the same choice at each of these points, and that every answer is written into the convention it belongs to, in the Commander's meaning. Each backlog item leaves the log with the change that closes its last point.
 
