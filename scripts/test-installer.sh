@@ -1053,6 +1053,20 @@ else
   check "22. ... and says why" out_has "cannot list $RULES"
 fi
 
+# 23. The seed keeps Unix line endings in every checkout of the clone, also
+# where git converts line endings.
+for f in seed/rules/code-conventions/overview.md seed/code-conventions/README.md; do
+  check "23. .gitattributes gives $f Unix line endings" test "$(git -C "$CLONE" check-attr eol -- "$f")" = "$f: eol: lf"
+done
+R=$TMP/r23
+mkdir "$R"
+cp -R "$CLONE/seed" "$CLONE/.gitattributes" "$R/"
+git -c init.defaultBranch=main init -q "$R" && git -C "$R" config core.autocrlf true && git -C "$R" config core.safecrlf false && commit_all "$R"
+rm -rf "$R/seed"
+git -C "$R" checkout -q -- seed
+check "23. a checkout with core.autocrlf=true writes the seed's files with no carriage return" test -z "$(grep -r -l "$(printf '\r')" "$R/seed")"
+check "23. ... (the test's checkout wrote the seed)" test -f "$R/seed/rules/code-conventions/overview.md"
+
 echo
 echo "$PASSED passed, $FAILED failed (installer run with $SH)."
 [ "$FAILED" -eq 0 ]
